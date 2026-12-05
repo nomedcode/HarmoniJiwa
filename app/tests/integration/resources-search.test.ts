@@ -1,7 +1,7 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getResources } from "@/lib/resources/data";
 import { contentHash } from "@/lib/resources/ingest";
-import { anonClient, serviceClient } from "./helpers";
+import { anonClient, deleteCreatedUsers, newUser, serviceClient, type Client } from "./helpers";
 
 type Hit = { slug: string; rank: number };
 
@@ -52,8 +52,56 @@ describe("search_resources", () => {
     expect((await search("mental", 1000)).length).toBeLessThanOrEqual(10);
   });
 
-  it("no longer exposes the vector search", async () => {
-    const { error } = await visitor.rpc("match_resources", { query_embedding: "[0]", match_count: 1 });
+});
+
+describe("match_resources", () => {
+  type Match = { slug: string; similarity: number; content: string };
+  const slugs = getResources().map((record) => record.slug);
+  let member: Client;
+
+  /** A 1024-dimension vector pointing along `axis`, as the Data API takes it. */
+  function axisVector(axis: number, nudge = 0): string {
+    const values = Array.from({ length: 1024 }, (_, index) => (index === axis ? 1 : index === axis + 1 ? nudge : 0));
+    return `[${values.join(",")}]`;
+  }
+
+  async function match(args: Record<string, unknown>, client: Client = member): Promise<Match[]> {
+    const { data, error } = await client.rpc("match_resources", args);
+    expect(error).toBeNull();
+    return data as Match[];
+  }
+
+  // Synthetic embeddings: article i points along axis 10*i, so the nearest article is known.
+  beforeAll(async () => {
+    member = (await newUser("match")).client;
+    for (const [index, slug] of slugs.entries()) {
+      const { error } = await serviceClient().from("resources").update({ embedding: axisVector(index * 10) }).eq("slug", slug);
+      if (error) throw new Error(`seed embedding ${slug}: ${error.code} ${error.message}`);
+    }
+  });
+
+  afterAll(deleteCreatedUsers);
+
+  it("ranks articles by cosine similarity and returns the content for answering", async () => {
+    const hits = await match({ query_embedding: axisVector(10, 0.2), match_count: 3 });
+    expect(hits[0].slug).toBe(slugs[1]);
+    expect(hits[0].similarity).toBeCloseTo(1 / Math.sqrt(1.04), 5);
+    expect(hits[0].content.length).toBeGreaterThan(0);
+    expect(hits.map((hit) => hit.similarity)).toEqual([...hits.map((hit) => hit.similarity)].sort((a, b) => b - a));
+  });
+
+  it("drops articles under min_similarity", async () => {
+    const hits = await match({ query_embedding: axisVector(10), match_count: 3, min_similarity: 0.5 });
+    expect(hits.map((hit) => hit.slug)).toEqual([slugs[1]]);
+  });
+
+  it("returns at least 1 and at most 10 rows", async () => {
+    await expect(match({ query_embedding: axisVector(0), match_count: 0 })).resolves.toHaveLength(1);
+    expect((await match({ query_embedding: axisVector(0), match_count: 1000 })).length).toBeLessThanOrEqual(10);
+  });
+
+  it("is refused to visitors", async () => {
+    const { error } = await visitor.rpc("match_resources", { query_embedding: axisVector(0), match_count: 1 });
     expect(error).not.toBeNull();
   });
 });

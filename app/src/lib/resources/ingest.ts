@@ -53,6 +53,26 @@ export function contentHash(record: ResourceRecord): string {
   return createHash("sha256").update(JSON.stringify(values)).digest("hex");
 }
 
+/**
+ * The row an upsert writes: the table's fields only (never extra keys from the
+ * data file), the hash, and a cleared embedding, so the ingest backfill embeds
+ * a new or changed article again.
+ */
+export function toRow(record: ResourceRecord) {
+  const fields = Object.fromEntries(FIELDS.map((field) => [field, record[field]])) as ResourceRecord;
+  return { ...fields, content_hash: contentHash(record), embedding: null };
+}
+
+/** The text an article is embedded from: what a reader's question can match. */
+export function embeddingText(record: Pick<ResourceRecord, "title" | "category" | "summary" | "content">): string {
+  return `${record.title}\n${record.category}\n${record.summary}\n\n${record.content}`;
+}
+
+/** pgvector's text form, which the Data API accepts for a vector column or argument. */
+export function toVectorLiteral(values: number[]): string {
+  return `[${values.join(",")}]`;
+}
+
 export type ExistingRow = { slug: string; content_hash: string };
 
 export type IngestPlan = {

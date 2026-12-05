@@ -52,6 +52,21 @@ const PHRASES = [
   "kill myself",
   "end my life",
   "want to die",
+  "bundir",
+  "ngga mau hidup",
+  "gk mau hidup",
+  "lebih baik mati",
+  "capek hidup",
+  "cape hidup",
+  "lelah hidup",
+  "sayat tangan",
+  "menyayat tangan",
+  "nyilet tangan",
+  "hurt myself",
+  "cut myself",
+  "end it all",
+  "dont want to live",
+  "don t want to live",
 ];
 
 const PATTERN = new RegExp(`(?:^| )(?:${PHRASES.join("|")})(?:ku|mu|nya)?(?= |$)`, "u");

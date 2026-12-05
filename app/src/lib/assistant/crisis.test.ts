@@ -18,11 +18,26 @@ describe("isCrisis", () => {
     "mending mati aja",
     "i want to die",
     "Ｂｕｎｕｈ　ｄｉｒｉ",
+    "pengen bundir",
+    "aku ngga mau hidup lagi",
+    "gk mau hidup",
+    "lebih baik mati",
+    "capek hidup",
+    "cape hidup terus",
+    "lelah hidup",
+    "aku sayat tangan",
+    "menyayat tangan pakai cutter",
+    "nyilet tangan",
+    "i hurt myself",
+    "i cut myself last night",
+    "i want to end it all",
+    "i dont want to live",
+    "I don't want to live anymore",
   ])("flags %j", (text) => {
     expect(isCrisis(text)).toBe(true);
   });
 
-  it.each(["cemas", "susah tidur", "mati lampu terus", "hidup sehat", "menerima diri sendiri", ""])(
+  it.each(["cemas", "susah tidur", "mati lampu terus", "hidup sehat", "menerima diri sendiri", "hidup tenang", ""])(
     "does not flag %j",
     (text) => {
       expect(isCrisis(text)).toBe(false);

@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { contentHash, planIngest, validateResource, type ResourceRecord } from "@/lib/resources/ingest";
+import {
+  contentHash,
+  embeddingText,
+  planIngest,
+  toRow,
+  toVectorLiteral,
+  validateResource,
+  type ResourceRecord,
+} from "@/lib/resources/ingest";
 
 const base: ResourceRecord = {
   slug: "susah-tidur",
@@ -72,5 +80,29 @@ describe("planIngest", () => {
     expect(plan.upsert.map((record) => record.slug)).toEqual(["berubah", "baru"]);
     expect(plan.unchanged).toEqual(["tetap-sama"]);
     expect(plan.orphans).toEqual(["dihapus-dari-data"]);
+  });
+});
+
+describe("toRow", () => {
+  it("writes only the table's fields plus the hash, and clears the embedding for the backfill", () => {
+    const row = toRow({ ...base, embedding: "[9]", owner_id: "x" } as ResourceRecord);
+
+    expect(Object.keys(row).sort()).toEqual(
+      ["category", "content", "content_hash", "embedding", "language", "slug", "source_name", "source_url", "summary", "title"],
+    );
+    expect(row.content_hash).toBe(contentHash(base));
+    expect(row.embedding).toBeNull();
+  });
+});
+
+describe("embeddingText", () => {
+  it("joins what a reader's question can match: title, category, summary and content", () => {
+    expect(embeddingText(base)).toBe("Susah tidur\nTidur\nRingkasan singkat.\n\nIsi lengkap tentang tidur.");
+  });
+});
+
+describe("toVectorLiteral", () => {
+  it("formats a vector the way the Data API takes it", () => {
+    expect(toVectorLiteral([0.5, -1, 0])).toBe("[0.5,-1,0]");
   });
 });
