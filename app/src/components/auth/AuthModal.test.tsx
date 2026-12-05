@@ -6,21 +6,16 @@ const closeModal = vi.fn();
 const setMode = vi.fn();
 const signIn = vi.fn();
 const signUp = vi.fn();
-const resendVerification = vi.fn();
-const setPendingEmail = vi.fn();
 
 const authState = {
   modalOpen: true,
   mode: "login" as "login" | "register",
   error: "",
   notice: "",
-  pendingEmail: "",
   closeModal,
   setMode,
-  setPendingEmail,
   signIn,
   signUp,
-  resendVerification,
 };
 
 vi.mock("@/components/auth/AuthProvider", () => ({
@@ -35,12 +30,10 @@ describe("AuthModal", () => {
     authState.mode = "login";
     authState.error = "";
     authState.notice = "";
-    authState.pendingEmail = "";
     closeModal.mockReset();
     setMode.mockReset();
     signIn.mockReset();
     signUp.mockReset();
-    resendVerification.mockReset();
   });
 
   it("renders nothing while closed", () => {
@@ -97,15 +90,6 @@ describe("AuthModal", () => {
     authState.error = "Email atau password salah.";
     render(<AuthModal />);
     expect(screen.getByRole("alert")).toHaveTextContent("Email atau password salah.");
-  });
-
-  it("offers to resend verification once an email is pending", async () => {
-    authState.pendingEmail = "baru@email.com";
-    const user = userEvent.setup();
-    render(<AuthModal />);
-
-    await user.click(screen.getByRole("button", { name: /Kirim ulang email verifikasi/ }));
-    expect(resendVerification).toHaveBeenCalledTimes(1);
   });
 
   it("switches to register mode", async () => {
