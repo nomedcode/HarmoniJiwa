@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { site } from "@/content/site";
-import { CalendarPlusIcon, DashboardIcon, HomeIcon, ListIcon, SignOutIcon } from "./icons";
+import { CalendarPlusIcon, DashboardIcon, HomeIcon, JournalIcon, ListIcon, SignOutIcon } from "./icons";
 import styles from "./AppShell.module.css";
 
 export type AppShellVariant = "patient" | "staff";
@@ -15,6 +15,7 @@ const navItems: Record<AppShellVariant, NavItem[]> = {
   patient: [
     { href: "/booking", label: "Buat janji", Icon: CalendarPlusIcon },
     { href: "/janji-saya", label: "Janji saya", Icon: ListIcon },
+    { href: "/jurnal", label: "Jurnal", Icon: JournalIcon },
     { href: "/", label: "Beranda", Icon: HomeIcon },
   ],
   staff: [

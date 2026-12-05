@@ -1,6 +1,6 @@
 import { backend } from "@/lib/backend";
 
-export type ApiErrorKind = "network" | "http" | "configuration";
+export type ApiErrorKind = "network" | "http" | "configuration" | "validation";
 
 export type ApiErrorPayload = {
   message?: string;
@@ -221,4 +221,95 @@ export async function deleteAppointment(appointmentId: number): Promise<{ messag
     throw new ApiError("Janji tidak ditemukan atau akses ditolak.", { kind: "http", status: 404, url: "appointments" });
   }
   return { message: "Appointment dihapus" };
+}
+
+/* ---------- Private journal (migrations/*_private_journal.sql) ---------- */
+
+export type JournalEntry = {
+  id: number;
+  title: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A list row: the list never loads entry bodies. */
+export type JournalSummary = Omit<JournalEntry, "body">;
+
+export type JournalInput = { title: string; body: string };
+
+const JOURNAL_TABLE = "journal_entries";
+const JOURNAL_PAGE_SIZE = 20;
+const JOURNAL_FIELDS = "id, title, body, created_at, updated_at";
+
+function journalNotFound(): ApiError {
+  // RLS hides other users' entries, so "not yours" and "does not exist" look the same.
+  return new ApiError("Catatan tidak ditemukan.", { kind: "http", status: 404, url: JOURNAL_TABLE });
+}
+
+/** Characters as Postgres length() counts them (code points, not UTF-16 units). */
+function charCount(value: string): number {
+  return [...value].length;
+}
+
+/**
+ * Mirrors the table checks so bad input never reaches the backend; returns only
+ * writable columns. Surrounding whitespace is dropped on purpose, which is
+ * slightly stricter than the table's btrim (spaces only).
+ */
+function cleanJournal(input: JournalInput): JournalInput {
+  const title = input.title.trim();
+  const body = input.body.trim();
+  if (charCount(title) < 1 || charCount(title) > 120) {
+    throw new ApiError("Judul wajib diisi (maksimal 120 karakter).", { kind: "validation", url: JOURNAL_TABLE });
+  }
+  if (charCount(body) < 1 || charCount(body) > 10000) {
+    throw new ApiError("Isi catatan wajib diisi (maksimal 10.000 karakter).", { kind: "validation", url: JOURNAL_TABLE });
+  }
+  return { title, body };
+}
+
+function assertJournalId(id: number): void {
+  if (!Number.isSafeInteger(id) || id < 1) throw journalNotFound();
+}
+
+export async function listJournal(page = 1): Promise<PaginatedResponse<JournalSummary>> {
+  const current = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  const from = (current - 1) * JOURNAL_PAGE_SIZE;
+  const result = (await backend()
+    .from(JOURNAL_TABLE)
+    .select("id, title, created_at, updated_at", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(from, from + JOURNAL_PAGE_SIZE - 1)) as Result<JournalSummary[]>;
+  return paginate(unwrap(result, JOURNAL_TABLE), result.count, current, JOURNAL_PAGE_SIZE);
+}
+
+export async function getJournal(id: number): Promise<JournalEntry> {
+  assertJournalId(id);
+  const result = await backend().from(JOURNAL_TABLE).select(JOURNAL_FIELDS).eq("id", id).maybeSingle();
+  const row = unwrap(result as Result<JournalEntry | null>, JOURNAL_TABLE);
+  if (!row) throw journalNotFound();
+  return row;
+}
+
+export async function createJournal(input: JournalInput): Promise<JournalEntry> {
+  const values = cleanJournal(input);
+  const result = await backend().from(JOURNAL_TABLE).insert(values).select(JOURNAL_FIELDS).single();
+  return unwrap(result as Result<JournalEntry>, JOURNAL_TABLE);
+}
+
+export async function updateJournal(id: number, input: JournalInput): Promise<JournalEntry> {
+  const values = cleanJournal(input);
+  assertJournalId(id);
+  const result = await backend().from(JOURNAL_TABLE).update(values).eq("id", id).select(JOURNAL_FIELDS);
+  const rows = unwrap(result as Result<JournalEntry[]>, JOURNAL_TABLE);
+  if (!rows || rows.length === 0) throw journalNotFound();
+  return rows[0];
+}
+
+export async function deleteJournal(id: number): Promise<void> {
+  assertJournalId(id);
+  const result = await backend().from(JOURNAL_TABLE).delete().eq("id", id).select("id");
+  const rows = unwrap(result as Result<{ id: number }[]>, JOURNAL_TABLE);
+  if (!rows || rows.length === 0) throw journalNotFound();
 }

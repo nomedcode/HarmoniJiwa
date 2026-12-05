@@ -1,0 +1,52 @@
+.entry { display: grid; gap: 20px; max-width: 760px; }
+
+.back { justify-self: start; color: var(--muted); font: 500 14px var(--font-sans); }
+.back:hover { color: var(--ink); }
+
+.head { display: grid; gap: 8px; }
+.head h1 { overflow-wrap: anywhere; font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; }
+.meta { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.body {
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.7 var(--font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.editTitle { margin-bottom: 12px; font-size: 1.5rem; }
+.missingTitle { margin-bottom: 8px; font-size: 1.5rem; }
+.missingText { max-width: 52ch; margin-bottom: 20px; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Destructive actions use `danger` plus a verb that names the loss, not colour alone. */
+.dangerOutline { border-color: var(--danger); color: var(--danger); }
+.dangerFill { background: var(--danger); }
+.dangerFill:not(:disabled):hover { background: var(--coral-deep); }
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(25, 59, 58, .5);
+}
+.dialog {
+  display: grid;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 28px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: 0 20px 70px rgba(25, 59, 58, .2);
+}
+.dialog h2 { font-size: 1.25rem; }
+.dialog p { color: var(--muted); }
+.dialog .actions { justify-content: flex-end; margin-top: 8px; }

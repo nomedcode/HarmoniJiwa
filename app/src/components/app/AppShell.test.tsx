@@ -15,6 +15,7 @@ describe("AppShell", () => {
     render(<AppShell variant="patient">Isi</AppShell>);
     expect(screen.getByRole("link", { name: "Buat janji" })).toHaveAttribute("href", "/booking");
     expect(screen.getByRole("link", { name: "Janji saya" })).toHaveAttribute("href", "/janji-saya");
+    expect(screen.getByRole("link", { name: "Jurnal" })).toHaveAttribute("href", "/jurnal");
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
   });
 
@@ -22,6 +23,7 @@ describe("AppShell", () => {
     render(<AppShell variant="staff">Isi</AppShell>);
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/karyawan/dashboard");
     expect(screen.queryByRole("link", { name: "Buat janji" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Jurnal" })).not.toBeInTheDocument();
   });
 
   it("marks the current route", () => {
