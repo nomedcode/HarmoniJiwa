@@ -337,3 +337,63 @@ export async function searchResources(query: string): Promise<ResourceHit[]> {
   const rows = unwrap(result as Result<ResourceHit[] | null>, "search_resources");
   return Array.isArray(rows) ? rows : [];
 }
+
+export type AssistantTurn = { role: "user" | "assistant"; content: string };
+export type AssistantSource = { slug: string; title: string; similarity?: number };
+export type AssistantReply = { answer: string; sources: AssistantSource[]; mode: "vector" | "fts" | "none" | "crisis" };
+
+/** The /api/assistant error codes whose message is safe to show. */
+const ASSISTANT_ERRORS = ["INVALID_REQUEST", "AUTH_REQUIRED", "RATE_LIMITED", "AI_UNAVAILABLE", "BACKEND_UNAVAILABLE"];
+const ASSISTANT_MODES = ["vector", "fts", "none", "crisis"];
+
+function isAssistantReply(body: unknown): body is AssistantReply {
+  const reply = body as Partial<AssistantReply> | null;
+  return (
+    typeof reply?.answer === "string" &&
+    ASSISTANT_MODES.includes(reply.mode as string) &&
+    Array.isArray(reply.sources) &&
+    reply.sources.every((source) => typeof source?.slug === "string" && typeof source.title === "string")
+  );
+}
+
+/**
+ * One chat turn through the /api/assistant route (signed-in users only). The
+ * route queries the backend with this token, so the user's RLS role applies.
+ */
+export async function askAssistant(message: string, history: AssistantTurn[] = []): Promise<AssistantReply> {
+  const url = "/api/assistant";
+  const offline = () =>
+    new ApiError("Gagal terhubung ke server. Periksa koneksi lalu coba lagi.", { kind: "network", url });
+  const { data } = await Promise.resolve(backend().auth.token()).catch(() => {
+    throw offline();
+  });
+  const token = data?.token;
+  if (!token) {
+    throw new ApiError("Sesi login sudah berakhir. Silakan masuk lagi.", { kind: "http", status: 401, url });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message: message.trim(), history }),
+    });
+  } catch {
+    throw offline();
+  }
+
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!response.ok) {
+    const code = typeof body?.error === "string" ? body.error : undefined;
+    const text =
+      code && ASSISTANT_ERRORS.includes(code) && typeof body?.message === "string"
+        ? body.message
+        : `Server mengembalikan HTTP ${response.status}.`;
+    throw new ApiError(text, { kind: "http", status: response.status, url, payload: { code } });
+  }
+  if (!isAssistantReply(body)) {
+    throw new ApiError("Jawaban asisten tidak bisa dibaca. Coba lagi.", { kind: "http", status: response.status, url });
+  }
+  return body;
+}

@@ -89,7 +89,6 @@
 .crisisActions a:hover { background: var(--paper); }
 
 .answer { margin-top: 18px; }
-.answer:empty { display: none; }
 .error { color: var(--danger); font-size: 14px; }
 .results { display: grid; gap: 10px; padding: 0; list-style: none; }
 .result {
@@ -105,6 +104,24 @@
 .result strong { font-size: 15px; }
 .category { color: var(--sage-ink); font-size: 12px; font-weight: 600; }
 .summary { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.signIn { width: 100%; margin-top: 18px; }
+
+/* Chat for signed-in users: the transcript sits above the input. */
+.transcript { display: grid; gap: 10px; padding: 0; list-style: none; }
+.you, .bot {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.you { justify-self: end; background: var(--sage-pale); }
+.bot { justify-self: start; border: 1px solid var(--border); background: var(--paper); }
+/* Answers are plain text; keep their line breaks and wrap long words. */
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sources { display: grid; gap: 6px; margin-top: 10px; padding: 0; list-style: none; font-size: 13px; }
+.sources a { display: inline-block; padding: 4px 0; color: var(--ink); font-weight: 600; text-decoration: underline; }
 
 @media (max-width: 959px) {
   .trigger { left: 16px; bottom: calc(var(--dock-bottom, 0px) + 16px); }
