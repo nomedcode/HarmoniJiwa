@@ -313,3 +313,27 @@ export async function deleteJournal(id: number): Promise<void> {
   const rows = unwrap(result as Result<{ id: number }[]>, JOURNAL_TABLE);
   if (!rows || rows.length === 0) throw journalNotFound();
 }
+
+/** One row of search_resources() (migrations/*_resources_text_search.sql). */
+export type ResourceHit = {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  source_name: string;
+  source_url: string;
+  rank: number;
+};
+
+/**
+ * Top 3 reading matches for the Harmoni Assistant. rpc() sends POST, so the
+ * query stays out of URLs and access logs; never log it here either.
+ */
+export async function searchResources(query: string): Promise<ResourceHit[]> {
+  const text = query.trim();
+  if (!text) return [];
+  const result = await backend().rpc("search_resources", { query: text, match_count: 3 });
+  const rows = unwrap(result as Result<ResourceHit[] | null>, "search_resources");
+  return Array.isArray(rows) ? rows : [];
+}

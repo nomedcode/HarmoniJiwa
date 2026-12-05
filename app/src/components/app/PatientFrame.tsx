@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AppShell } from "./AppShell";
 import styles from "./PatientFrame.module.css";
@@ -48,6 +49,7 @@ export function PatientFrame({ children, requireSession = true }: PatientFramePr
       onSignIn={session ? undefined : () => openModal()}
     >
       {content}
+      <AssistantWidget />
     </AppShell>
   );
 }

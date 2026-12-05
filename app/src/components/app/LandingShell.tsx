@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { site } from "@/content/site";
 import styles from "./LandingShell.module.css";
@@ -57,6 +58,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {children}
+      <AssistantWidget />
     </div>
   );
 }
