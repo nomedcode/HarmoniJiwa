@@ -11,7 +11,7 @@
 
 Migrasi ke AWS Amplify Gen 3 memerlukan empat pengecualian terbatas. Semua aturan lain tetap mengikat (token warna, tipografi, fokus ring, `prefers-reduced-motion`, waktu Asia/Jakarta, gate 6 lebar).
 
-1. **Dependensi (aturan 2).** Boleh: SDK Amplify Gen 3 (`@aws-amplifygen3/*`), `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/credential-providers`, `tsx` (dev), dan `@playwright/test` (dev, test e2e). Tetap tanpa library ikon, kalender, atau UI.
+1. **Dependensi (aturan 2).** Boleh: SDK Amplify Gen 3 (`@aws-amplifygen3/*`), `@aws-sdk/credential-providers`, `tsx` (dev), dan `@playwright/test` (dev, test e2e). Tetap tanpa library ikon, kalender, atau UI.
 2. **Kontrak data (Kontrak API).** Laravel REST + Supabase Auth diganti Amplify Data API (tabel + RPC `book_appointment`, `staff_update_appointment`, `match_resources`) dengan RLS sebagai otorisasi, plus satu route handler `POST /api/assistant`. Payload `createAppointment` tetap identik. Laravel dan `supabase/` tetap di repo sebagai jalur rollback.
 3. **Harmoni Assistant (aturan 11, "tombol chat").** Satu-satunya widget bergaya chat yang diizinkan: melayang kiri bawah, *bottom sheet* di bawah 960px. Hanya pencarian bacaan (retrieval), bukan AI percakapan; setiap jawaban berlabel otomatis dan bukan nasihat medis. Kata kunci krisis selalu dijawab dengan nomor darurat. Tidak tampil di `/karyawan/*`.
 4. **Jurnal pribadi (aturan 11, "field catatan pasien baru").** Catatan milik pasien sendiri di `/jurnal`, hanya bisa dibaca pemiliknya (RLS), tidak terlihat oleh staf, dan tidak terhubung ke janji temu.

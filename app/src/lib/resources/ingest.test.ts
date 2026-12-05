@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { contentHash, planIngest, toEmbeddingText, validateResource, type ResourceRecord } from "@/lib/resources/ingest";
-
-const MODEL = "cohere.embed-multilingual-v3";
+import { contentHash, planIngest, validateResource, type ResourceRecord } from "@/lib/resources/ingest";
 
 const base: ResourceRecord = {
   slug: "susah-tidur",
@@ -48,40 +46,30 @@ describe("validateResource", () => {
 describe("contentHash", () => {
   it("is a stable sha256 hex digest that ignores key order", () => {
     const reordered = Object.fromEntries(Object.entries(base).reverse()) as ResourceRecord;
-    expect(contentHash(base, MODEL)).toMatch(/^[0-9a-f]{64}$/);
-    expect(contentHash(reordered, MODEL)).toBe(contentHash(base, MODEL));
+    expect(contentHash(base)).toMatch(/^[0-9a-f]{64}$/);
+    expect(contentHash(reordered)).toBe(contentHash(base));
   });
 
   it.each(Object.keys(base))("changes when %s changes", (field) => {
     const changed = { ...base, [field]: field === "language" ? "en" : `${base[field as keyof ResourceRecord]}-x` };
-    expect(contentHash(changed as ResourceRecord, MODEL)).not.toBe(contentHash(base, MODEL));
-  });
-
-  it("changes when the embedding model changes", () => {
-    expect(contentHash(base, "cohere.embed-english-v3")).not.toBe(contentHash(base, MODEL));
-  });
-});
-
-describe("toEmbeddingText", () => {
-  it("embeds the title, summary and content together", () => {
-    expect(toEmbeddingText(base)).toBe("Susah tidur\n\nRingkasan singkat.\n\nIsi lengkap tentang tidur.");
+    expect(contentHash(changed as ResourceRecord)).not.toBe(contentHash(base));
   });
 });
 
 describe("planIngest", () => {
-  it("embeds new and changed records, skips unchanged ones and reports orphans", () => {
+  it("upserts new and changed records, skips unchanged ones and reports orphans", () => {
     const unchanged = { ...base, slug: "tetap-sama" };
     const changed = { ...base, slug: "berubah" };
     const fresh = { ...base, slug: "baru" };
     const existing = [
-      { slug: "tetap-sama", content_hash: contentHash(unchanged, MODEL) },
+      { slug: "tetap-sama", content_hash: contentHash(unchanged) },
       { slug: "berubah", content_hash: "hash-lama" },
       { slug: "dihapus-dari-data", content_hash: "apa-saja" },
     ];
 
-    const plan = planIngest([unchanged, changed, fresh], existing, MODEL);
+    const plan = planIngest([unchanged, changed, fresh], existing);
 
-    expect(plan.embed.map((record) => record.slug)).toEqual(["berubah", "baru"]);
+    expect(plan.upsert.map((record) => record.slug)).toEqual(["berubah", "baru"]);
     expect(plan.unchanged).toEqual(["tetap-sama"]);
     expect(plan.orphans).toEqual(["dihapus-dari-data"]);
   });

@@ -12,7 +12,7 @@ export type ResourceRecord = {
   language: "id" | "en";
 };
 
-/** Field order is part of the hash: changing it re-embeds every row once. */
+/** Field order is part of the hash: changing it re-upserts every row once. */
 const FIELDS = ["slug", "title", "summary", "content", "category", "source_name", "source_url", "language"] as const;
 
 /** Upper bounds from the table's CHECK constraints (migrations/*_resources_and_vector_search.sql). */
@@ -47,39 +47,30 @@ export function validateResource(value: unknown): string[] {
   return errors;
 }
 
-/** The text sent to the embedding model; Bedrock truncates the end past ~2048 characters. */
-export function toEmbeddingText(record: ResourceRecord): string {
-  return `${record.title}\n\n${record.summary}\n\n${record.content}`;
-}
-
-/** sha256 over every stored field plus the model id, so a model change re-embeds everything. */
-export function contentHash(record: ResourceRecord, modelId: string): string {
+/** sha256 over every stored field, so an unchanged record is skipped. */
+export function contentHash(record: ResourceRecord): string {
   const values = FIELDS.map((field) => record[field]);
-  return createHash("sha256").update(JSON.stringify([modelId, ...values])).digest("hex");
+  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
 }
 
 export type ExistingRow = { slug: string; content_hash: string };
 
 export type IngestPlan = {
-  /** New or changed: embed and upsert. */
-  embed: ResourceRecord[];
+  /** New or changed: upsert. */
+  upsert: ResourceRecord[];
   /** Same hash as the stored row: nothing to do. */
   unchanged: string[];
   /** In the table but no longer in the data file: reported, never deleted automatically. */
   orphans: string[];
 };
 
-/**
- * `existing` must list only rows that already have an embedding, so a row whose
- * embedding is missing is planned for embedding again.
- */
-export function planIngest(records: ResourceRecord[], existing: ExistingRow[], modelId: string): IngestPlan {
+export function planIngest(records: ResourceRecord[], existing: ExistingRow[]): IngestPlan {
   const stored = new Map(existing.map((row) => [row.slug, row.content_hash]));
   const wanted = new Set(records.map((record) => record.slug));
-  const plan: IngestPlan = { embed: [], unchanged: [], orphans: [] };
+  const plan: IngestPlan = { upsert: [], unchanged: [], orphans: [] };
   for (const record of records) {
-    if (stored.get(record.slug) === contentHash(record, modelId)) plan.unchanged.push(record.slug);
-    else plan.embed.push(record);
+    if (stored.get(record.slug) === contentHash(record)) plan.unchanged.push(record.slug);
+    else plan.upsert.push(record);
   }
   plan.orphans = existing.filter((row) => !wanted.has(row.slug)).map((row) => row.slug);
   return plan;
