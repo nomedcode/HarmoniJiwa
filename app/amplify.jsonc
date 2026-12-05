@@ -1,0 +1,20 @@
+{
+  "name": "harmonijiwa",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Harmoni Jiwa",
+      // Verification stays off: the shared no-reply sender is capped at
+      // 100 emails/day and demo accounts are created pre-verified.
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 }
+    }
+  }
+}

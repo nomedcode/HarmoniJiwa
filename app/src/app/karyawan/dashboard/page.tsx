@@ -2,20 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Session } from "@supabase/supabase-js";
 import {
   ApiError,
   deleteAppointment,
   formatApiError,
+  getRole,
   listQueues,
   listStaffAppointments,
-  syncProfile,
   updateAppointmentStatus,
   type ApiAppointment,
   type AppointmentStatus,
   type AuthRole,
 } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
+import { backend } from "@/lib/backend";
 import { AppShell } from "@/components/app/AppShell";
 import { useClinicNow } from "@/hooks/useClinicNow";
 import { clinicMoment, formatClinicSchedule, scheduleDate } from "@/lib/office-hours";
@@ -30,7 +29,6 @@ type StaffAppointment = ApiAppointment & {
     full_name?: string;
     gender?: string;
     phone_number?: string;
-    user?: { full_name?: string };
   };
   employee?: { full_name?: string; role?: string };
   queue?: { status?: string };
@@ -70,13 +68,13 @@ function isStaffRole(role: unknown): role is Exclude<AuthRole, "patient"> {
 
 function statusFor(appointment: StaffAppointment): string {
   // Appointment status is the single source of truth; the queue row mirrors it
-  // (kept in sync by the backend) and is only exposed via GET /queues.
+  // (kept in sync by staff_update_appointment) and is only read for the queue panel.
   return appointment.status || "requested";
 }
 
 export default function EmployeeDashboard() {
   const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
+  const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const [role, setRole] = useState<AuthRole | null>(null);
   const [appointments, setAppointments] = useState<StaffAppointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,9 +90,9 @@ export default function EmployeeDashboard() {
   const [queueError, setQueueError] = useState("");
   const now = useClinicNow();
 
-  const loadQueues = useCallback(async (accessToken: string) => {
+  const loadQueues = useCallback(async () => {
     try {
-      const result = await listQueues(accessToken);
+      const result = await listQueues();
       setQueues(result.data as ActiveQueue[]);
       setQueueError("");
     } catch (queueFailure) {
@@ -106,46 +104,29 @@ export default function EmployeeDashboard() {
     let active = true;
 
     async function loadDashboard() {
-      if (!supabase) {
-        setError("Supabase belum dikonfigurasi.");
-        setLoading(false);
-        return;
-      }
-
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      const nextSession = data.session;
-      if (sessionError || !nextSession) {
-        await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+      const { data } = await backend().auth.getSession().catch(() => ({ data: null }));
+      const user = data?.session?.user;
+      if (!user) {
         router.replace("/");
         return;
       }
-      if (active) setSession(nextSession);
-
-      const refreshed = await supabase.auth.refreshSession();
-      if (refreshed.error || !refreshed.data.session) {
-        await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-        router.replace("/");
-        return;
-      }
-      const activeSession = refreshed.data.session;
+      if (active) setUserEmail(user.email);
 
       try {
-        const profile = await syncProfile({
-          full_name: activeSession.user.user_metadata.full_name ?? activeSession.user.email ?? "Karyawan",
-        }, activeSession.access_token);
-        const nextRole = profile.data.role ?? "patient";
+        // The UI gate is a convenience: RLS on every staff table is the real check.
+        const nextRole = await getRole();
         if (!isStaffRole(nextRole)) {
           router.replace("/");
           return;
         }
         if (active) setRole(nextRole);
-        void loadQueues(activeSession.access_token);
+        void loadQueues();
 
-        const result = await listStaffAppointments(activeSession.access_token, page);
+        const result = await listStaffAppointments(page);
         if (!active) return;
         setAppointments(result.data as StaffAppointment[]);
-        setTotal(typeof result.total === "number" ? result.total : result.data.length);
-        setLastPage(typeof result.last_page === "number" ? result.last_page : 1);
+        setTotal(result.total);
+        setLastPage(result.last_page);
         setError("");
       } catch (loadError) {
         if (!active) return;
@@ -192,21 +173,22 @@ export default function EmployeeDashboard() {
   );
 
   async function signOut() {
-    await supabase?.auth.signOut();
+    await backend().auth.signOut();
     router.replace("/");
   }
 
   async function changeStatus(appointment: StaffAppointment, status: AppointmentStatus) {
-    if (!session?.access_token || !appointment.id || busyId) return;
+    if (!role || !appointment.id || busyId) return;
     setBusyId(appointment.id);
     setActionError("");
     try {
-      const result = await updateAppointmentStatus(appointment.id, { status }, session.access_token);
-      const updated = (result.data ?? {}) as StaffAppointment;
+      const result = await updateAppointmentStatus(appointment.id, { status });
+      // The function returns the bare row; keep the embedded patient/employee.
+      const { status: nextStatus, notes } = (result.data ?? {}) as StaffAppointment & { notes?: string };
       setAppointments((current) =>
-        current.map((item) => (item.id === appointment.id ? { ...item, ...updated, id: appointment.id } : item)),
+        current.map((item) => (item.id === appointment.id ? { ...item, status: nextStatus, notes } : item)),
       );
-      void loadQueues(session.access_token);
+      void loadQueues();
     } catch (actionFailure) {
       setActionError(formatApiError(actionFailure));
     } finally {
@@ -215,16 +197,16 @@ export default function EmployeeDashboard() {
   }
 
   async function removeAppointment(appointment: StaffAppointment) {
-    if (!session?.access_token || !appointment.id || busyId) return;
+    if (!role || !appointment.id || busyId) return;
     const label = appointment.patient?.full_name ?? "pasien ini";
     if (!window.confirm(`Hapus janji ${label}? Tindakan ini permanen.`)) return;
     setBusyId(appointment.id);
     setActionError("");
     try {
-      await deleteAppointment(appointment.id, session.access_token);
+      await deleteAppointment(appointment.id);
       setAppointments((current) => current.filter((item) => item.id !== appointment.id));
       setTotal((current) => Math.max(0, current - 1));
-      void loadQueues(session.access_token);
+      void loadQueues();
     } catch (actionFailure) {
       setActionError(formatApiError(actionFailure));
     } finally {
@@ -237,7 +219,7 @@ export default function EmployeeDashboard() {
   return (
     <AppShell
       variant="staff"
-      userLabel={role ? session?.user.email : undefined}
+      userLabel={role ? userEmail : undefined}
       roleLabel={roleLabel}
       onSignOut={() => void signOut()}
     >
@@ -282,7 +264,7 @@ export default function EmployeeDashboard() {
                 <button
                   className="text-button"
                   type="button"
-                  onClick={() => session && void loadQueues(session.access_token)}
+                  onClick={() => void loadQueues()}
                 >
                   Coba lagi
                 </button>

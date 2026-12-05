@@ -33,3 +33,7 @@ next-env.d.ts
 # markdown (internal docs)
 AGENTS.md
 CLAUDE.md
+/.amplify/
+
+.secrets/
+/amplify.local.json

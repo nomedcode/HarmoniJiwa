@@ -75,13 +75,13 @@ export function MyAppointments() {
   const [result, setResult] = useState<LoadResult | null>(null);
   const tabs = useRef<Record<Tab, HTMLButtonElement | null>>({ upcoming: null, history: null });
 
-  const token = session?.access_token;
+  const userId = session?.user.id;
   const requestKey = `${page}:${attempt}`;
 
   useEffect(() => {
-    if (!token) return;
+    if (!userId) return;
     let active = true;
-    listAppointments(token, page)
+    listAppointments(page)
       .then((response) => {
         if (!active) return;
         const lastPage = typeof response.last_page === "number" ? response.last_page : 1;
@@ -93,7 +93,7 @@ export function MyAppointments() {
     return () => {
       active = false;
     };
-  }, [token, page, requestKey]);
+  }, [userId, page, requestKey]);
 
   const loading = !result || result.key !== requestKey;
   const appointments = result && "data" in result ? result.data : [];

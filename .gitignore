@@ -11,6 +11,8 @@ postman/environments/*.environment.yaml
 # Database dumps may contain patient PII.
 *.dump/
 *.sql
+# Amplify schema migrations are source code, not dumps.
+!app/migrations/*.sql
 
 # Node / Next.js
 node_modules/
