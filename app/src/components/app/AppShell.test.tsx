@@ -16,6 +16,7 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Buat janji" })).toHaveAttribute("href", "/booking");
     expect(screen.getByRole("link", { name: "Janji saya" })).toHaveAttribute("href", "/janji-saya");
     expect(screen.getByRole("link", { name: "Jurnal" })).toHaveAttribute("href", "/jurnal");
+    expect(screen.getByRole("link", { name: "Sumber" })).toHaveAttribute("href", "/sumber");
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
   });
 

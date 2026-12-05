@@ -6,12 +6,18 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { AppShell } from "./AppShell";
 import styles from "./PatientFrame.module.css";
 
-/** App shell for patient routes; the page renders only once a session exists. */
-export function PatientFrame({ children }: { children: ReactNode }) {
+type PatientFrameProps = {
+  children: ReactNode;
+  /** false for public pages (e.g. /sumber): visitors see the content and can still sign in. */
+  requireSession?: boolean;
+};
+
+/** App shell for patient routes; by default the page renders only once a session exists. */
+export function PatientFrame({ children, requireSession = true }: PatientFrameProps) {
   const { ready, session, isStaff, openModal, signOut } = useAuth();
 
   let content: ReactNode = children;
-  if (!ready) {
+  if (requireSession && !ready) {
     content = (
       <div className={styles.skeleton} aria-busy="true" aria-live="polite">
         <span className="visually-hidden">Memeriksa sesi login…</span>
@@ -20,7 +26,7 @@ export function PatientFrame({ children }: { children: ReactNode }) {
         <span className={styles.block} />
       </div>
     );
-  } else if (!session) {
+  } else if (requireSession && !session) {
     content = (
       <section className={styles.gate} aria-labelledby="gate-title">
         <h1 id="gate-title">Masuk untuk melanjutkan</h1>

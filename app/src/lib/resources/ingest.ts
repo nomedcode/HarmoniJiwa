@@ -1,0 +1,86 @@
+import { createHash } from "node:crypto";
+
+/** One curated article, as stored in data/resources.json and the `resources` table. */
+export type ResourceRecord = {
+  slug: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: string;
+  source_name: string;
+  source_url: string;
+  language: "id" | "en";
+};
+
+/** Field order is part of the hash: changing it re-embeds every row once. */
+const FIELDS = ["slug", "title", "summary", "content", "category", "source_name", "source_url", "language"] as const;
+
+/** Upper bounds from the table's CHECK constraints (migrations/*_resources_and_vector_search.sql). */
+const MAX_LENGTH = { title: 200, summary: 600, content: 8000, category: 60, source_name: 200 } as const;
+
+/** Characters as Postgres length() counts them (code points). */
+function charCount(value: string): number {
+  return [...value].length;
+}
+
+function isHttpsUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value.startsWith("https://")) return false;
+  try {
+    return new URL(value).hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Returns the names of every field that would fail a table check (empty when valid). */
+export function validateResource(value: unknown): string[] {
+  if (typeof value !== "object" || value === null) return ["record"];
+  const record = value as Record<string, unknown>;
+  const errors: string[] = [];
+  if (typeof record.slug !== "string" || !/^[a-z0-9-]{3,80}$/.test(record.slug)) errors.push("slug");
+  for (const [field, max] of Object.entries(MAX_LENGTH)) {
+    const text = record[field];
+    if (typeof text !== "string" || charCount(text) < 1 || charCount(text) > max) errors.push(field);
+  }
+  if (!isHttpsUrl(record.source_url)) errors.push("source_url");
+  if (record.language !== "id" && record.language !== "en") errors.push("language");
+  return errors;
+}
+
+/** The text sent to the embedding model; Bedrock truncates the end past ~2048 characters. */
+export function toEmbeddingText(record: ResourceRecord): string {
+  return `${record.title}\n\n${record.summary}\n\n${record.content}`;
+}
+
+/** sha256 over every stored field plus the model id, so a model change re-embeds everything. */
+export function contentHash(record: ResourceRecord, modelId: string): string {
+  const values = FIELDS.map((field) => record[field]);
+  return createHash("sha256").update(JSON.stringify([modelId, ...values])).digest("hex");
+}
+
+export type ExistingRow = { slug: string; content_hash: string };
+
+export type IngestPlan = {
+  /** New or changed: embed and upsert. */
+  embed: ResourceRecord[];
+  /** Same hash as the stored row: nothing to do. */
+  unchanged: string[];
+  /** In the table but no longer in the data file: reported, never deleted automatically. */
+  orphans: string[];
+};
+
+/**
+ * `existing` must list only rows that already have an embedding, so a row whose
+ * embedding is missing is planned for embedding again.
+ */
+export function planIngest(records: ResourceRecord[], existing: ExistingRow[], modelId: string): IngestPlan {
+  const stored = new Map(existing.map((row) => [row.slug, row.content_hash]));
+  const wanted = new Set(records.map((record) => record.slug));
+  const plan: IngestPlan = { embed: [], unchanged: [], orphans: [] };
+  for (const record of records) {
+    if (stored.get(record.slug) === contentHash(record, modelId)) plan.unchanged.push(record.slug);
+    else plan.embed.push(record);
+  }
+  plan.orphans = existing.filter((row) => !wanted.has(row.slug)).map((row) => row.slug);
+  return plan;
+}
