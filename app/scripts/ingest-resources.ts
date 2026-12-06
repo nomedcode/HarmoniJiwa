@@ -1,16 +1,15 @@
 /**
  * Upserts data/resources.json into the `resources` table, then backfills the
- * Azure OpenAI embedding of every row that has none. search_resources() finds
- * rows by full-text and trigram match; match_resources() by embedding.
+ * Amazon Bedrock (Cohere Embed multilingual) embedding of every row that has
+ * none. search_resources() finds rows by full-text and trigram match;
+ * match_resources() by embedding.
  *
  *   cd app
- *   AMPLIFY_BACKEND_URL=<backend url> npx tsx scripts/ingest-resources.ts --dry-run
- *   AMPLIFY_BACKEND_URL=<backend url> AZURE_OPENAI_ENDPOINT=... AZURE_OPENAI_API_KEY=... \
- *     AZURE_OPENAI_CHAT_DEPLOYMENT=... AZURE_OPENAI_EMBEDDING_DEPLOYMENT=... \
- *     npx tsx scripts/ingest-resources.ts
+ *   AMPLIFY_BACKEND_URL=<backend url> npx tsx scripts/ingest-resources.ts [--dry-run]
  *
- * Writes need service_role, so the client signs with the caller's AWS
- * credentials (default provider chain); the publishable key is never used here.
+ * AWS credentials from the default provider chain sign both the backend writes
+ * (they need service_role) and the Bedrock calls; the publishable key is never
+ * used here.
  * Idempotent: unchanged rows are skipped by content hash, a new or changed row
  * gets its embedding cleared and re-made, and a failed run is finished by the
  * next one. Rows missing from the data file are only reported.
@@ -19,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
-import { azureConfig, embed, type AzureConfig } from "../src/lib/ai/azure";
+import { embed, MAX_EMBED_TEXTS } from "../src/lib/ai/bedrock";
 import {
   embeddingText,
   planIngest,
@@ -31,8 +30,8 @@ import {
 } from "../src/lib/resources/ingest";
 
 const DATA_FILE = resolve(process.cwd(), "data/resources.json");
-/** Inputs per embeddings request. */
-const EMBED_BATCH = 16;
+/** Inputs per embeddings request: the most the Cohere model takes. */
+const EMBED_BATCH = MAX_EMBED_TEXTS;
 
 type Service = ReturnType<typeof createClient>;
 type Unembedded = Pick<ResourceRecord, "slug" | "title" | "category" | "summary" | "content">;
@@ -76,10 +75,10 @@ async function unembeddedRows(service: Service): Promise<Unembedded[]> {
   return (data ?? []) as Unembedded[];
 }
 
-async function backfillEmbeddings(service: Service, rows: Unembedded[], config: AzureConfig): Promise<void> {
+async function backfillEmbeddings(service: Service, rows: Unembedded[]): Promise<void> {
   for (let start = 0; start < rows.length; start += EMBED_BATCH) {
     const batch = rows.slice(start, start + EMBED_BATCH);
-    const vectors = await embed(batch.map(embeddingText), config);
+    const vectors = await embed(batch.map(embeddingText), "search_document");
     for (const [index, row] of batch.entries()) {
       const { error } = await service
         .from("resources")
@@ -124,13 +123,7 @@ async function main() {
     console.log("embeddings: every row has one");
     return;
   }
-  let config: AzureConfig;
-  try {
-    config = azureConfig();
-  } catch {
-    fail(`set the AZURE_OPENAI_* variables to embed ${missing.length} row(s)`);
-  }
-  await backfillEmbeddings(service, missing, config);
+  await backfillEmbeddings(service, missing);
   console.log(`embedded ${missing.length}`);
 }
 

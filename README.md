@@ -29,7 +29,7 @@ Patients book consultations at `/booking`, see their appointments at `/janji-say
 |---|---|
 | Frontend | Next.js (App Router), React, TypeScript, CSS Modules |
 | Backend | Amplify Gen3 backend: Postgres with row-level security, email and password sign-in |
-| AI | Azure OpenAI (chat and embeddings), pgvector and full-text search |
+| AI | Amazon Bedrock (Amazon Nova 2 Lite through the `global.` inference profile; Cohere multilingual embeddings), pgvector and full-text search |
 | Testing | Vitest and React Testing Library; integration tests against a running backend |
 | Hosting | AWS Amplify Gen3 in `ap-southeast-2`, with `preview` and `production` environments |
 
@@ -49,14 +49,14 @@ DESIGN.md         Design notes
 Browser
   -> Amplify hosting (Next.js)
        -> Amplify backend (auth, Postgres with row-level security)
-       -> Azure OpenAI (assistant route only, server-side)
+       -> Amazon Bedrock (assistant route only, server-side)
 ```
 
 Every signed-in user is a patient. A user becomes staff only when an operator adds a row to `public.staff_members` with `aws amplifygen3 db query`. The browser can never grant that role.
 
 ## Harmoni Assistant
 
-`POST /api/assistant` (`app/src/app/api/assistant/route.ts`) answers in Indonesian using Azure OpenAI and the clinic's published articles. Chat requires sign-in; a missing session returns 401 `AUTH_REQUIRED`.
+`POST /api/assistant` (`app/src/app/api/assistant/route.ts`) answers in Indonesian using Amazon Bedrock and the clinic's published articles. Chat requires sign-in; a missing session returns 401 `AUTH_REQUIRED`.
 
 | Mode | When | Response |
 |---|---|---|
@@ -67,9 +67,9 @@ Every signed-in user is a patient. A user becomes staff only when an operator ad
 
 If retrieval fails or returns malformed results and no usable articles remain, the route returns 503 instead of a general answer. Provider errors keep their HTTP status and show fixed Indonesian copy. Recent crisis follow-ups still include the contacts.
 
-Server-only environment variables: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. None of them may be `NEXT_PUBLIC_`.
+The route needs `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. There are no AI keys: Bedrock calls are signed with the environment's IAM execution role (`aws amplifygen3 env edit --role-arn`), which needs `bedrock:InvokeModel` on the Cohere embedding model and on the Nova 2 Lite global inference profile together with its regional and global foundation-model ARNs (see [Architecture](docs/ARCHITECTURE.md#configuration-and-secrets)).
 
-Each request logs one JSON line with `route`, `status`, `latencyMs`, `mode`, `hits`, `fallback` (`vector_empty`, `vector_invalid`, `vector_error`, or an Azure error code), `error`, and `warning`.
+Each request logs one JSON line with `route`, `status`, `latencyMs`, `mode`, `hits`, `fallback` (`vector_empty`, `vector_invalid`, `vector_error`, or a Bedrock error code), `error`, and `warning`.
 
 ## Prerequisites
 
@@ -88,9 +88,9 @@ npm ci
 aws amplifygen3 local run    # backend container, pending migrations, then npm run dev on http://localhost:3000
 ```
 
-`local run` hands the dev server `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. The assistant also needs the four Azure variables listed in [Harmoni Assistant](#harmoni-assistant). Stop everything with `aws amplifygen3 local stop`; `aws amplifygen3 local reset` drops all local data and replays the migrations.
+`local run` hands the dev server `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. The assistant also needs AWS credentials with Bedrock access (see [Harmoni Assistant](#harmoni-assistant)). Stop everything with `aws amplifygen3 local stop`; `aws amplifygen3 local reset` drops all local data and replays the migrations.
 
-Load articles with `npx tsx scripts/ingest-resources.ts` (add `--dry-run` first). It needs `AMPLIFY_BACKEND_URL`, the Azure variables and AWS credentials, because writes are signed with your AWS identity. It is idempotent.
+Load articles with `npx tsx scripts/ingest-resources.ts` (add `--dry-run` first). It needs `AMPLIFY_BACKEND_URL` and AWS credentials, which sign both the backend writes and the Bedrock embedding calls. It is idempotent; changing the embedding model re-embeds every row once.
 
 ## Testing
 
@@ -124,4 +124,4 @@ A deploy applies pending migrations. Each environment has its own variables; set
 
 ## Security
 
-Never commit environment files, passwords, API keys, or private keys. Azure keys are server-only Amplify variables and must never carry a `NEXT_PUBLIC_` prefix. Only an operator grants staff roles.
+Never commit environment files, passwords, API keys, or private keys. There are no AI keys; Bedrock is authorized by IAM role. Server-only variables must never carry a `NEXT_PUBLIC_` prefix. Only an operator grants staff roles.

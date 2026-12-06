@@ -29,7 +29,7 @@ src/
   components/          UI by feature: auth, booking, appointments, journal, assistant, landing
   content/             Static copy and clinic constants
   hooks/               useClinicNow, useFocusTrap
-  lib/                 Backend client (backend.ts), data access (api.ts), Azure OpenAI (ai/),
+  lib/                 Backend client (backend.ts), data access (api.ts), Amazon Bedrock (ai/),
                        crisis rules (assistant/), article ingest and search (resources/)
 migrations/            SQL migrations, applied on deploy and by `local run`
 scripts/               ingest-resources.ts loads articles
@@ -44,6 +44,5 @@ Styling uses design tokens in `src/app/globals.css` plus per-component CSS Modul
 | --- | --- | --- |
 | `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | server | Backend client; `local run` provides them locally |
 | `NEXT_PUBLIC_SITE_URL` | browser | Canonical URL, OpenGraph, `robots.txt`, `sitemap.xml` |
-| `AZURE_OPENAI_*` (4) | server only | The assistant; see [Harmoni Assistant](../README.md#harmoni-assistant) |
 
-Azure variables must never carry a `NEXT_PUBLIC_` prefix. Never commit environment files.
+The assistant has no AI variables: Bedrock is authorized by the environment's IAM execution role; see [Harmoni Assistant](../README.md#harmoni-assistant). Server variables must never carry a `NEXT_PUBLIC_` prefix. Never commit environment files.

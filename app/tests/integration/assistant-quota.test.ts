@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { anonClient, deleteCreatedUsers, newUser, serviceClient, type TestUser } from "./helpers";
 
-// consume_assistant_quota() guards /api/assistant before it calls Azure OpenAI.
+// consume_assistant_quota() guards /api/assistant before it calls Amazon Bedrock.
 // assistant_requests holds only who and when; nobody but the function reads it.
 
 let heavy: TestUser;

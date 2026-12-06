@@ -140,7 +140,7 @@ describe("summarize", () => {
       DeploymentId: "d-1",
       Status: "SUCCEEDED",
       DomainName: "domain.example",
-      EnvironmentVariables: { AZURE_OPENAI_API_KEY: "sk-test-secret" },
+      EnvironmentVariables: { BACKEND_SECRET: "sk-test-secret" },
     });
     const line = summarize(out);
     expect(line).not.toContain("sk-test-secret");

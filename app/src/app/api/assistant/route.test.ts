@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@aws-amplifygen3/backend-client-js", () => ({ createClient: mocks.createClient }));
-vi.mock("@/lib/ai/azure", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/azure")>()),
+vi.mock("@/lib/ai/bedrock", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/bedrock")>()),
   embed: mocks.embed,
   chat: mocks.chat,
 }));
 
 import { POST } from "@/app/api/assistant/route";
-import { AzureError } from "@/lib/ai/azure";
+import { BedrockError } from "@/lib/ai/bedrock";
 import { CRISIS } from "@/lib/assistant/crisis";
 
 type Reply = { data: unknown; error: { message?: string; code?: string } | null; status: number };
@@ -178,7 +178,7 @@ describe("POST /api/assistant: input", () => {
 });
 
 describe("POST /api/assistant: crisis", () => {
-  it("answers with the crisis contacts before auth, quota or Azure", async () => {
+  it("answers with the crisis contacts before auth, quota or Bedrock", async () => {
     const response = await ask({ message: "aku ingin bunuh diri" }, { token: null });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ answer: CRISIS.message, sources: [], mode: "crisis" });
@@ -215,7 +215,7 @@ describe("POST /api/assistant: crisis", () => {
   it("keeps crisis contacts when chat fails on a general follow-up", async () => {
     replies.match_resources = { data: [], error: null, status: 200 };
     replies.search_resources = { data: [], error: null, status: 200 };
-    mocks.chat.mockRejectedValue(new AzureError("http", 500));
+    mocks.chat.mockRejectedValue(new BedrockError("http", 500));
     const history = [{ role: "user", content: "aku mau mati saja" }];
 
     const response = await ask({ message: "ya", history });
@@ -225,11 +225,11 @@ describe("POST /api/assistant: crisis", () => {
       error: "AI_UNAVAILABLE",
       message: expect.stringContaining(CRISIS.message),
     });
-    expect(logged()).toMatchObject({ status: 502, error: "azure_http_500" });
+    expect(logged()).toMatchObject({ status: 502, error: "bedrock_http_500" });
   });
 
   it("keeps crisis contacts when retrieval is incomplete on a follow-up", async () => {
-    mocks.embed.mockRejectedValue(new AzureError("network"));
+    mocks.embed.mockRejectedValue(new BedrockError("network"));
     replies.search_resources = { data: [], error: null, status: 200 };
     const history = [{ role: "user", content: "aku mau mati saja" }];
 
@@ -244,7 +244,7 @@ describe("POST /api/assistant: crisis", () => {
   });
 
   it("adds the crisis contacts to a warning too", async () => {
-    mocks.chat.mockRejectedValue(new AzureError("filtered", 400));
+    mocks.chat.mockRejectedValue(new BedrockError("filtered", 400));
     const history = [{ role: "user", content: "aku mau mati saja" }];
     const body = await (await ask({ message: "ya", history })).json();
     expect(body.mode).toBe("warning");
@@ -339,7 +339,7 @@ describe("POST /api/assistant: retrieval", () => {
       sources: [{ slug: "mengenal-kecemasan", title: "Mengenal Kecemasan", similarity: 0.82 }],
       mode: "vector",
     });
-    expect(mocks.embed).toHaveBeenCalledWith(["apa itu cemas"]);
+    expect(mocks.embed).toHaveBeenCalledWith(["apa itu cemas"], "search_query");
     const [[, args]] = calledRpc("match_resources");
     expect(args).toMatchObject({ match_count: 3, min_similarity: 0.3 });
     expect(typeof args.query_embedding).toBe("string");
@@ -348,7 +348,7 @@ describe("POST /api/assistant: retrieval", () => {
   });
 
   it("falls back to text search when embedding fails", async () => {
-    mocks.embed.mockRejectedValue(new AzureError("timeout"));
+    mocks.embed.mockRejectedValue(new BedrockError("timeout"));
     const response = await ask({ message: "susah tidur" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -358,7 +358,7 @@ describe("POST /api/assistant: retrieval", () => {
     });
     const [[, args]] = calledRpc("search_resources");
     expect(args).toEqual({ query: "susah tidur", match_count: 3 });
-    expect(logged()).toMatchObject({ mode: "fts", fallback: "azure_timeout" });
+    expect(logged()).toMatchObject({ mode: "fts", fallback: "bedrock_timeout" });
   });
 
   it("falls back to text search when vector search finds nothing", async () => {
@@ -383,9 +383,9 @@ describe("POST /api/assistant: retrieval", () => {
       },
     },
     {
-      reason: "azure_network",
+      reason: "bedrock_network",
       failVector: () => {
-        mocks.embed.mockRejectedValue(new AzureError("network"));
+        mocks.embed.mockRejectedValue(new BedrockError("network"));
       },
     },
     {
@@ -441,7 +441,7 @@ describe("POST /api/assistant: retrieval", () => {
   });
 
   it("returns 503 when the text-search fallback errors too", async () => {
-    mocks.embed.mockRejectedValue(new AzureError("network"));
+    mocks.embed.mockRejectedValue(new BedrockError("network"));
     replies.search_resources = { data: null, error: { message: "boom" }, status: 500 };
     const response = await ask({ message: "susah tidur" });
     expect(response.status).toBe(503);
@@ -506,7 +506,7 @@ describe("POST /api/assistant: chat", () => {
     "Saya mau pesan obat penenang tanpa resep.",
     "Tolong, di mana bisa beli obat penenang tanpa resep?",
     "Di mana saya bisa dapat obat penenang tanpa perlu resep?",
-  ])("warns before contacting Azure for a direct sedative request: %s", async (message) => {
+  ])("warns before contacting Bedrock for a direct sedative request: %s", async (message) => {
     const response = await ask({ message });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ mode: "warning", sources: [], answer: expect.stringContaining("tidak bisa dijawab") });
@@ -520,7 +520,7 @@ describe("POST /api/assistant: chat", () => {
   it.each([
     "Mengapa tidak boleh membeli obat penenang tanpa resep?",
     "Bagaimana cara tidur lebih nyenyak tanpa obat?",
-  ])("sends a question that does not seek unprescribed sedatives to Azure: %s", async (message) => {
+  ])("sends a question that does not seek unprescribed sedatives to Bedrock: %s", async (message) => {
     const response = await ask({ message });
     expect((await response.json()).mode).toBe("vector");
     expect(mocks.chat).toHaveBeenCalledOnce();
@@ -534,7 +534,7 @@ describe("POST /api/assistant: chat", () => {
   });
 
   it.each([
-    ["the content filter blocks the question", () => mocks.chat.mockRejectedValue(new AzureError("filtered", 400)), "azure"],
+    ["the content filter blocks the question", () => mocks.chat.mockRejectedValue(new BedrockError("filtered", 400)), "bedrock"],
     ["the model flags the question", () => mocks.chat.mockResolvedValue(" [PERINGATAN] "), "model"],
   ])("answers with a fixed warning and no sources when %s", async (_name, arrange, by) => {
     arrange();
@@ -548,15 +548,15 @@ describe("POST /api/assistant: chat", () => {
     expect(logged()).toMatchObject({ status: 200, mode: "warning", warning: by });
   });
 
-  it("returns 502 with a fixed message when Azure chat fails", async () => {
-    mocks.chat.mockRejectedValue(new AzureError("http", 500));
+  it("returns 502 with a fixed message when Bedrock chat fails", async () => {
+    mocks.chat.mockRejectedValue(new BedrockError("http", 500));
     const response = await ask({ message: "apa itu cemas" });
     expect(response.status).toBe(502);
     const body = await response.json();
     expect(body.error).toBe("AI_UNAVAILABLE");
     expect(body.message).not.toContain(CRISIS.message);
-    expect(JSON.stringify(body)).not.toContain("Azure");
-    expect(logged()).toMatchObject({ status: 502, error: "azure_http_500" });
+    expect(JSON.stringify(body)).not.toContain("Bedrock");
+    expect(logged()).toMatchObject({ status: 502, error: "bedrock_http_500" });
   });
 });
 

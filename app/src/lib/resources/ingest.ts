@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { EMBED_MODEL_ID } from "../ai/bedrock";
 
 /** One curated article, as stored in data/resources.json and the `resources` table. */
 export type ResourceRecord = {
@@ -47,10 +48,15 @@ export function validateResource(value: unknown): string[] {
   return errors;
 }
 
-/** sha256 over every stored field, so an unchanged record is skipped. */
-export function contentHash(record: ResourceRecord): string {
+/**
+ * sha256 over the embedding model and every stored field, so an unchanged
+ * record is skipped. The model is part of the hash because changing it must
+ * re-upsert and re-embed every row exactly once: vectors from two models are
+ * not comparable.
+ */
+export function contentHash(record: ResourceRecord, model: string = EMBED_MODEL_ID): string {
   const values = FIELDS.map((field) => record[field]);
-  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+  return createHash("sha256").update(JSON.stringify([model, ...values])).digest("hex");
 }
 
 /**

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { EMBED_MODEL_ID } from "@/lib/ai/bedrock";
 import {
   contentHash,
   embeddingText,
@@ -62,6 +63,11 @@ describe("contentHash", () => {
     const changed = { ...base, [field]: field === "language" ? "en" : `${base[field as keyof ResourceRecord]}-x` };
     expect(contentHash(changed as ResourceRecord)).not.toBe(contentHash(base));
   });
+
+  it("defaults to the current embedding model and changes with another one", () => {
+    expect(contentHash(base)).toBe(contentHash(base, EMBED_MODEL_ID));
+    expect(contentHash(base, "another-embed-model")).not.toBe(contentHash(base));
+  });
 });
 
 describe("planIngest", () => {
@@ -80,6 +86,11 @@ describe("planIngest", () => {
     expect(plan.upsert.map((record) => record.slug)).toEqual(["berubah", "baru"]);
     expect(plan.unchanged).toEqual(["tetap-sama"]);
     expect(plan.orphans).toEqual(["dihapus-dari-data"]);
+  });
+
+  it("upserts a row whose stored hash was made under another embedding model", () => {
+    const existing = [{ slug: base.slug, content_hash: contentHash(base, "another-embed-model") }];
+    expect(planIngest([base], existing).upsert).toEqual([base]);
   });
 });
 

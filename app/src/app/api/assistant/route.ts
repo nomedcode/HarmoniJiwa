@@ -1,5 +1,5 @@
 import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { AzureError, chat, embed, type ChatMessage } from "@/lib/ai/azure";
+import { BedrockError, chat, embed, type ChatMessage } from "@/lib/ai/bedrock";
 import { CRISIS, isCrisis } from "@/lib/assistant/crisis";
 import type { BackendClient } from "@/lib/backend";
 import { toVectorLiteral } from "@/lib/resources/ingest";
@@ -7,13 +7,13 @@ import { toVectorLiteral } from "@/lib/resources/ingest";
 /**
  * Harmoni Assistant: answers grounded in the clinic's public articles, or a
  * general mental-health answer without sources when none match; risky
- * questions get a fixed warning from a request check, Azure's content filter,
- * or the model (DESIGN.md amendment 3). Azure receives only the rules with the
+ * questions get a fixed warning from a request check, Bedrock's content filter,
+ * or the model (DESIGN.md amendment 3). Bedrock receives only the rules with the
  * matched articles, up to 6 earlier turns and the message; journals,
  * appointments and patient records never leave the backend. The backend is
  * queried as the caller (their JWT), so row level security still applies.
  *
- * The quota is spent before retrieval, so a failed Azure call still counts:
+ * The quota is spent before retrieval, so a failed Bedrock call still counts:
  * refunding it would let a caller retry for free. Earlier turns come from the
  * browser and can be forged; they only steer the sender's own answer, and a
  * reminder after them restates the rules.
@@ -39,11 +39,11 @@ type Retrieval =
   | { mode: "vector" | "fts" | "none"; articles: Article[] }
   | { error: "fts" | "retrieval_incomplete" };
 type Rpc = { data: unknown; error: { message?: string; code?: string } | null; status?: number };
-type WarningSource = "input" | "azure" | "model";
+type WarningSource = "input" | "bedrock" | "model";
 type Meta = { mode?: Mode; hits?: number; fallback?: string; error?: string; warning?: WarningSource };
 
-/** Log code for an Azure failure; the upstream status (e.g. azure_http_401) says which setting is wrong. */
-const azureCode = (error: AzureError) => `azure_${error.kind}${error.status ? `_${error.status}` : ""}`;
+/** Log code for a Bedrock failure; the upstream status (e.g. bedrock_http_403) says which setting is wrong. */
+const bedrockCode = (error: BedrockError) => `bedrock_${error.kind}${error.status ? `_${error.status}` : ""}`;
 
 /** The model answers with exactly this when a question asks for something risky. */
 const FLAG = "[PERINGATAN]";
@@ -159,7 +159,7 @@ function toArticles(data: unknown): Article[] {
 /** Vector search first, with text search as a fallback. Both must succeed to establish no matches. */
 async function findArticles(db: BackendClient, message: string, meta: Meta): Promise<Retrieval> {
   try {
-    const [vector] = await embed([message]);
+    const [vector] = await embed([message], "search_query");
     const result = await call(db, "match_resources", {
       query_embedding: toVectorLiteral(vector),
       match_count: MATCH_COUNT,
@@ -175,7 +175,7 @@ async function findArticles(db: BackendClient, message: string, meta: Meta): Pro
     }
   } catch (error) {
     if (error === BACKEND_TIMEOUT) throw error;
-    meta.fallback = error instanceof AzureError ? azureCode(error) : "vector_error";
+    meta.fallback = error instanceof BedrockError ? bedrockCode(error) : "vector_error";
   }
 
   const text = await call(db, "search_resources", { query: message, match_count: MATCH_COUNT });
@@ -217,7 +217,7 @@ export async function POST(request: Request): Promise<Response> {
   const { message, history: rawHistory } = body as { message?: unknown; history?: unknown };
   if (!isText(message)) return fail("INVALID_REQUEST");
 
-  // Help is never behind valid history, sign-in, the quota or Azure.
+  // Help is never behind valid history, sign-in, the quota or Bedrock.
   if (isCrisis(message)) {
     meta.mode = "crisis";
     return reply(200, { answer: CRISIS.message, sources: [], mode: "crisis" });
@@ -265,6 +265,7 @@ export async function POST(request: Request): Promise<Response> {
     const sources = found.articles.map(({ slug, title, similarity }) =>
       similarity === undefined ? { slug, title } : { slug, title, similarity },
     );
+    // toConverse keeps the reminder after the history: in the final user turn, or among the system blocks when there is no history.
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt(found.articles) },
       ...history,
@@ -275,10 +276,10 @@ export async function POST(request: Request): Promise<Response> {
     try {
       answer = await chat(messages);
     } catch (error) {
-      if (error instanceof AzureError && error.kind === "filtered") return warn("azure");
+      if (error instanceof BedrockError && error.kind === "filtered") return warn("bedrock");
       return fail(
         "AI_UNAVAILABLE",
-        error instanceof AzureError ? azureCode(error) : "chat_error",
+        error instanceof BedrockError ? bedrockCode(error) : "chat_error",
         withCrisis(ERRORS.AI_UNAVAILABLE[1]),
       );
     }
