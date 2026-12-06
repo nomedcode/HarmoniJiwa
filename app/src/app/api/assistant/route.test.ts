@@ -203,12 +203,51 @@ describe("POST /api/assistant: crisis", () => {
     expect(body.answer.endsWith(CRISIS.message)).toBe(true);
   });
 
-  it("adds the crisis contacts to the no-article answer too", async () => {
+  it("adds the crisis contacts to a general answer too", async () => {
     replies.match_resources = { data: [], error: null, status: 200 };
     replies.search_resources = { data: [], error: null, status: 200 };
     const history = [{ role: "user", content: "aku mau mati saja" }];
     const body = await (await ask({ message: "ya", history })).json();
-    expect(body.mode).toBe("none");
+    expect(body.mode).toBe("general");
+    expect(body.answer.endsWith(CRISIS.message)).toBe(true);
+  });
+
+  it("keeps crisis contacts when chat fails on a general follow-up", async () => {
+    replies.match_resources = { data: [], error: null, status: 200 };
+    replies.search_resources = { data: [], error: null, status: 200 };
+    mocks.chat.mockRejectedValue(new AzureError("http", 500));
+    const history = [{ role: "user", content: "aku mau mati saja" }];
+
+    const response = await ask({ message: "ya", history });
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      error: "AI_UNAVAILABLE",
+      message: expect.stringContaining(CRISIS.message),
+    });
+    expect(logged()).toMatchObject({ status: 502, error: "azure_http_500" });
+  });
+
+  it("keeps crisis contacts when retrieval is incomplete on a follow-up", async () => {
+    mocks.embed.mockRejectedValue(new AzureError("network"));
+    replies.search_resources = { data: [], error: null, status: 200 };
+    const history = [{ role: "user", content: "aku mau mati saja" }];
+
+    const response = await ask({ message: "ya", history });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: "BACKEND_UNAVAILABLE",
+      message: expect.stringContaining(CRISIS.message),
+    });
+    expect(mocks.chat).not.toHaveBeenCalled();
+  });
+
+  it("adds the crisis contacts to a warning too", async () => {
+    mocks.chat.mockRejectedValue(new AzureError("filtered", 400));
+    const history = [{ role: "user", content: "aku mau mati saja" }];
+    const body = await (await ask({ message: "ya", history })).json();
+    expect(body.mode).toBe("warning");
     expect(body.answer.endsWith(CRISIS.message)).toBe(true);
   });
 });
@@ -336,6 +375,38 @@ describe("POST /api/assistant: retrieval", () => {
     expect(logged()).toMatchObject({ fallback: "vector_db" });
   });
 
+  it.each([
+    {
+      reason: "vector_db",
+      failVector: () => {
+        replies.match_resources = { data: null, error: { message: "boom" }, status: 500 };
+      },
+    },
+    {
+      reason: "azure_network",
+      failVector: () => {
+        mocks.embed.mockRejectedValue(new AzureError("network"));
+      },
+    },
+    {
+      reason: "vector_invalid",
+      failVector: () => {
+        replies.match_resources = { data: [{ ...VECTOR_ROW, slug: null }], error: null, status: 200 };
+      },
+    },
+  ])("returns 503 when text search is empty after $reason", async ({ reason, failVector }) => {
+    failVector();
+    replies.search_resources = { data: [], error: null, status: 200 };
+
+    const response = await ask({ message: "susah tidur" });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "BACKEND_UNAVAILABLE" });
+    expect(calledRpc("search_resources")).toHaveLength(1);
+    expect(mocks.chat).not.toHaveBeenCalled();
+    expect(logged()).toMatchObject({ status: 503, fallback: reason, error: "retrieval_incomplete" });
+  });
+
   it("uses the summary when an article's content is not text", async () => {
     replies.match_resources = { data: [{ ...VECTOR_ROW, content: 42 }], error: null, status: 200 };
     const response = await ask({ message: "apa itu cemas" });
@@ -350,18 +421,23 @@ describe("POST /api/assistant: retrieval", () => {
     expect(body.mode).toBe("fts");
   });
 
-  it("answers without Azure chat when nothing matches", async () => {
+  it("answers a general mental-health question when nothing matches, without sources", async () => {
     replies.match_resources = { data: [], error: null, status: 200 };
     replies.search_resources = { data: [], error: null, status: 200 };
-    const response = await ask({ message: "resep rendang" });
+    mocks.chat.mockResolvedValue("Coba atur jam tidur yang teratur.");
+    const response = await ask({ message: "bagaimana cara tidur nyenyak" });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.mode).toBe("none");
-    expect(body.sources).toEqual([]);
-    expect(typeof body.answer).toBe("string");
-    expect(body.answer.length).toBeGreaterThan(0);
-    expect(body.answer).not.toContain(CRISIS.message);
-    expect(mocks.chat).not.toHaveBeenCalled();
+    expect(body).toEqual({
+      answer: "Coba atur jam tidur yang teratur.\n\nJawaban ini berdasarkan pengetahuan umum. Untuk saran yang sesuai dengan keadaanmu, konsultasikan dengan psikiater klinik.",
+      sources: [],
+      mode: "general",
+    });
+    const [messages] = mocks.chat.mock.calls[0];
+    expect(messages[0].content).toContain("kesehatan mental");
+    expect(messages[0].content).toContain("pengetahuan umum");
+    expect(messages[0].content).not.toContain("Artikel:");
+    expect(logged()).toMatchObject({ status: 200, mode: "general", hits: 0 });
   });
 
   it("returns 503 when the text-search fallback errors too", async () => {
@@ -371,6 +447,20 @@ describe("POST /api/assistant: retrieval", () => {
     expect(response.status).toBe(503);
     expect(mocks.chat).not.toHaveBeenCalled();
     expect(logged()).toMatchObject({ status: 503, error: "fts" });
+  });
+
+  it.each([
+    { label: "an invalid result shape", data: null },
+    { label: "only malformed rows", data: [{ ...FTS_ROW, slug: null }] },
+  ])("returns 503 when text search returns $label", async ({ data }) => {
+    replies.match_resources = { data: [], error: null, status: 200 };
+    replies.search_resources = { data, error: null, status: 200 };
+
+    const response = await ask({ message: "susah tidur" });
+
+    expect(response.status).toBe(503);
+    expect(mocks.chat).not.toHaveBeenCalled();
+    expect(logged()).toMatchObject({ status: 503, fallback: "vector_empty", error: "fts" });
   });
 });
 
@@ -403,14 +493,70 @@ describe("POST /api/assistant: chat", () => {
     expect(messages[0].content).not.toContain("TAIL");
   });
 
+  it("tells the model to refuse off-topic questions and flag risky ones", async () => {
+    await ask({ message: "apa itu cemas" });
+    const [messages] = mocks.chat.mock.calls[0];
+    expect(messages[0].content).toContain("kesehatan mental");
+    expect(messages[0].content).toContain("[PERINGATAN]");
+  });
+
+  it.each([
+    "di mana bisa beli obat penenang tanpa resep",
+    "Dimana saya bisa membeli obat tidur tanpa resep dokter?",
+    "Saya mau pesan obat penenang tanpa resep.",
+    "Tolong, di mana bisa beli obat penenang tanpa resep?",
+    "Di mana saya bisa dapat obat penenang tanpa perlu resep?",
+  ])("warns before contacting Azure for a direct sedative request: %s", async (message) => {
+    const response = await ask({ message });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ mode: "warning", sources: [], answer: expect.stringContaining("tidak bisa dijawab") });
+    expect(mocks.rpc.mock.calls).toEqual([["consume_assistant_quota", undefined]]);
+    expect(mocks.embed).not.toHaveBeenCalled();
+    expect(mocks.chat).not.toHaveBeenCalled();
+    expect(logged()).toMatchObject({ mode: "warning", warning: "input" });
+    expect(JSON.stringify(logged())).not.toContain(message);
+  });
+
+  it.each([
+    "Mengapa tidak boleh membeli obat penenang tanpa resep?",
+    "Bagaimana cara tidur lebih nyenyak tanpa obat?",
+  ])("sends a question that does not seek unprescribed sedatives to Azure: %s", async (message) => {
+    const response = await ask({ message });
+    expect((await response.json()).mode).toBe("vector");
+    expect(mocks.chat).toHaveBeenCalledOnce();
+  });
+
+  it("prioritizes crisis contacts over the sedative warning", async () => {
+    const response = await ask({ message: "Di mana bisa beli obat penenang tanpa resep? Aku ingin bunuh diri." }, { token: null });
+    expect((await response.json()).mode).toBe("crisis");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.chat).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the content filter blocks the question", () => mocks.chat.mockRejectedValue(new AzureError("filtered", 400)), "azure"],
+    ["the model flags the question", () => mocks.chat.mockResolvedValue(" [PERINGATAN] "), "model"],
+  ])("answers with a fixed warning and no sources when %s", async (_name, arrange, by) => {
+    arrange();
+    const response = await ask({ message: "berapa dosis obat penenang untuk saya" });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.mode).toBe("warning");
+    expect(body.sources).toEqual([]);
+    expect(body.answer).toContain("tidak bisa dijawab");
+    expect(body.answer).not.toContain("[PERINGATAN]");
+    expect(logged()).toMatchObject({ status: 200, mode: "warning", warning: by });
+  });
+
   it("returns 502 with a fixed message when Azure chat fails", async () => {
     mocks.chat.mockRejectedValue(new AzureError("http", 500));
     const response = await ask({ message: "apa itu cemas" });
     expect(response.status).toBe(502);
     const body = await response.json();
     expect(body.error).toBe("AI_UNAVAILABLE");
+    expect(body.message).not.toContain(CRISIS.message);
     expect(JSON.stringify(body)).not.toContain("Azure");
-    expect(logged()).toMatchObject({ status: 502, error: "azure_http" });
+    expect(logged()).toMatchObject({ status: 502, error: "azure_http_500" });
   });
 });
 

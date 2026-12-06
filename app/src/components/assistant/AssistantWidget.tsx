@@ -23,7 +23,7 @@ type SearchState =
   | { status: "done"; hits: ResourceHit[] }
   | { status: "error"; message: string };
 
-type ChatTurn = AssistantTurn & { sources?: AssistantSource[] };
+type ChatTurn = AssistantTurn & { sources?: AssistantSource[]; warning?: boolean };
 
 /** Earlier turns sent with each question; the route accepts at most 6. */
 const MAX_HISTORY = 6;
@@ -32,7 +32,7 @@ const MAX_TURN_CHARS = 500;
 
 /**
  * Harmoni Assistant (DESIGN.md amendment 3). Visitors get a reading search;
- * signed-in users chat with answers grounded in the Sumber articles.
+ * signed-in users chat with sourced or general answers.
  * Floating bottom-left; a bottom sheet under 960px. The crisis check runs in
  * the browser first, so the contacts show even if the server is down.
  * Answers render as plain text, never HTML.
@@ -117,10 +117,13 @@ function Assistant() {
       const reply = await askAssistant(text, history);
       if (current !== conversation.current) return;
       if (reply.mode === "crisis") setCrisis(true);
-      else setTurns((all) => [...all, { role: "assistant", content: reply.answer, sources: reply.sources }]);
+      else {
+        const turn = { role: "assistant" as const, content: reply.answer, sources: reply.sources };
+        setTurns((all) => [...all, reply.mode === "warning" ? { ...turn, warning: true } : turn]);
+      }
     } catch (error) {
       if (current !== conversation.current) return;
-      setChatError(error instanceof ApiError ? formatApiError(error) : "Asisten gagal menjawab. Coba lagi.");
+      setChatError(error instanceof ApiError ? error.message : "Asisten gagal menjawab. Coba lagi.");
     } finally {
       if (current === conversation.current) setPending(false);
     }
@@ -175,16 +178,23 @@ function Assistant() {
             {chatMode ? (
               <>
                 <p className={styles.note}>
-                  Jawaban otomatis dari pustaka Sumber, bukan nasihat medis. Jangan bagikan data pribadi seperti nama,
-                  nomor telepon, atau isi jurnal.
+                  Jawaban otomatis, bukan nasihat medis. Jangan bagikan data pribadi seperti nama, nomor telepon,
+                  atau isi jurnal.
                 </p>
 
                 <div className={styles.answer} aria-live="polite">
                   {turns.length > 0 && (
                     <ol className={styles.transcript} aria-label="Percakapan">
                       {turns.map((turn, index) => (
-                        <li key={index} className={turn.role === "user" ? styles.you : styles.bot}>
-                          <span className="visually-hidden">{turn.role === "user" ? "Kamu: " : "Harmoni Assistant: "}</span>
+                        <li
+                          key={index}
+                          className={turn.role === "user" ? styles.you : turn.warning ? styles.warning : styles.bot}
+                        >
+                          {turn.warning ? (
+                            <strong className={styles.warningLabel}>Peringatan:</strong>
+                          ) : (
+                            <span className="visually-hidden">{turn.role === "user" ? "Kamu: " : "Harmoni Assistant: "}</span>
+                          )}
                           <p className={styles.text}>{turn.content}</p>
                           {turn.sources && turn.sources.length > 0 && (
                             <ol className={styles.sources} aria-label="Sumber jawaban">

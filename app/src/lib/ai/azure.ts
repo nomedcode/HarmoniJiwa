@@ -22,7 +22,8 @@ export type AzureConfig = {
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export type AzureErrorKind = "config" | "timeout" | "network" | "http" | "invalid";
+/** filtered: Azure's content filter blocked the prompt (HTTP 400 content_filter) or the answer. */
+export type AzureErrorKind = "config" | "timeout" | "network" | "http" | "invalid" | "filtered";
 
 export class AzureError extends Error {
   readonly kind: AzureErrorKind;
@@ -61,7 +62,12 @@ async function post(config: AzureConfig, path: string, body: unknown, timeoutMs:
   } catch (error) {
     throw new AzureError(error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
   }
-  if (!response.ok) throw new AzureError("http", response.status);
+  if (!response.ok) {
+    // Only the error code is read; the message can echo the prompt.
+    const body = (await response.json().catch(() => null)) as { error?: { code?: unknown } } | null;
+    const filtered = response.status === 400 && body?.error?.code === "content_filter";
+    throw new AzureError(filtered ? "filtered" : "http", response.status);
+  }
   try {
     return await response.json();
   } catch {
@@ -103,8 +109,9 @@ export async function chat(messages: ChatMessage[], config: AzureConfig = azureC
     "chat/completions",
     { model: config.chatDeployment, messages, max_completion_tokens: MAX_ANSWER_TOKENS },
     CHAT_TIMEOUT_MS,
-  )) as { choices?: { message?: { content?: unknown } }[] };
+  )) as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] };
 
+  if (result?.choices?.[0]?.finish_reason === "content_filter") throw new AzureError("filtered");
   const content = result?.choices?.[0]?.message?.content;
   const answer = typeof content === "string" ? content.trim() : "";
   if (!answer) throw new AzureError("invalid");

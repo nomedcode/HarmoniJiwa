@@ -340,11 +340,15 @@ export async function searchResources(query: string): Promise<ResourceHit[]> {
 
 export type AssistantTurn = { role: "user" | "assistant"; content: string };
 export type AssistantSource = { slug: string; title: string; similarity?: number };
-export type AssistantReply = { answer: string; sources: AssistantSource[]; mode: "vector" | "fts" | "none" | "crisis" };
+export type AssistantReply = {
+  answer: string;
+  sources: AssistantSource[];
+  mode: "vector" | "fts" | "general" | "warning" | "crisis";
+};
 
 /** The /api/assistant error codes whose message is safe to show. */
 const ASSISTANT_ERRORS = ["INVALID_REQUEST", "AUTH_REQUIRED", "RATE_LIMITED", "AI_UNAVAILABLE", "BACKEND_UNAVAILABLE"];
-const ASSISTANT_MODES = ["vector", "fts", "none", "crisis"];
+const ASSISTANT_MODES = ["vector", "fts", "general", "warning", "crisis"];
 
 function isAssistantReply(body: unknown): body is AssistantReply {
   const reply = body as Partial<AssistantReply> | null;
@@ -389,7 +393,7 @@ export async function askAssistant(message: string, history: AssistantTurn[] = [
     const text =
       code && ASSISTANT_ERRORS.includes(code) && typeof body?.message === "string"
         ? body.message
-        : `Server mengembalikan HTTP ${response.status}.`;
+        : "Asisten sedang tidak tersedia. Coba lagi sebentar lagi.";
     throw new ApiError(text, { kind: "http", status: response.status, url, payload: { code } });
   }
   if (!isAssistantReply(body)) {

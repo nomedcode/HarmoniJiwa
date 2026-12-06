@@ -118,6 +118,18 @@
 }
 .you { justify-self: end; background: var(--sage-pale); }
 .bot { justify-self: start; border: 1px solid var(--border); background: var(--paper); }
+/* A refused risky question: the crisis box colours, without its contacts. */
+.warning {
+  justify-self: start;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--coral-pale);
+  color: var(--coral-deep);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.warningLabel { display: block; margin-bottom: 2px; }
 /* Answers are plain text; keep their line breaks and wrap long words. */
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sources { display: grid; gap: 6px; margin-top: 10px; padding: 0; list-style: none; font-size: 13px; }

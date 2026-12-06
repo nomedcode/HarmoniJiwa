@@ -112,4 +112,21 @@ describe("chat", () => {
     respond(200, { choices: [{ message: { role: "assistant", content: "" } }] });
     await expect(chat(messages, config)).rejects.toMatchObject({ kind: "invalid" });
   });
+
+  it("reports a prompt blocked by the content filter as filtered, without the body", async () => {
+    respond(400, { error: { message: "The response was filtered: rahasia", code: "content_filter", status: 400 } });
+    const error = await chat(messages, config).catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ kind: "filtered", status: 400 });
+    expect(String((error as Error).message)).not.toContain("rahasia");
+  });
+
+  it("reports a filtered answer as filtered", async () => {
+    respond(200, { choices: [{ finish_reason: "content_filter", message: { role: "assistant", content: "" } }] });
+    await expect(chat(messages, config)).rejects.toMatchObject({ kind: "filtered" });
+  });
+
+  it("keeps other 400 errors as HTTP errors", async () => {
+    respond(400, { error: { code: "invalid_request_error" } });
+    await expect(chat(messages, config)).rejects.toMatchObject({ kind: "http", status: 400 });
+  });
 });

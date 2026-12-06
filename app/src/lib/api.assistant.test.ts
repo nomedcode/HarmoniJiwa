@@ -156,7 +156,7 @@ describe("askAssistant", () => {
     fetchMock.mockResolvedValue(respond(500, { error: "Internal", message: "stack trace here" }));
 
     const error = await failure(askAssistant("apa itu cemas"));
-    expect(error.message).toBe("Server mengembalikan HTTP 500.");
+    expect(error.message).toBe("Asisten sedang tidak tersedia. Coba lagi sebentar lagi.");
   });
 
   it("turns a failed token lookup into a network ApiError", async () => {
@@ -165,6 +165,12 @@ describe("askAssistant", () => {
     const error = await failure(askAssistant("apa itu cemas"));
     expect(error.kind).toBe("network");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["general", "warning"])("accepts a %s reply", async (mode) => {
+    fetchMock.mockResolvedValue(respond(200, { answer: "Jawaban.", sources: [], mode }));
+
+    await expect(askAssistant("apa itu cemas")).resolves.toMatchObject({ mode });
   });
 
   it("sends an empty history by default", async () => {

@@ -271,6 +271,29 @@ describe("AssistantWidget for signed-in users", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(CRISIS.message);
   });
 
+  it("shows a warning reply as a marked warning, without the crisis contacts", async () => {
+    const warning = "Pertanyaan ini tidak bisa dijawab oleh Harmoni Assistant.";
+    askAssistant.mockResolvedValueOnce({ answer: warning, sources: [], mode: "warning" });
+    const { user } = await openChat();
+
+    await send(user, "berapa dosis obat tidur");
+
+    const item = (await screen.findByText(warning)).closest("li");
+    expect(item).toHaveTextContent(/^Peringatan:/);
+    expect(screen.queryByText(CRISIS.message)).not.toBeInTheDocument();
+  });
+
+  it("shows a general answer without claiming it is sourced", async () => {
+    askAssistant.mockResolvedValueOnce({ answer: "Coba atur jam tidur.", sources: [], mode: "general" });
+    const { user } = await openChat();
+
+    await send(user, "cara tidur nyenyak");
+
+    expect(await screen.findByText("Coba atur jam tidur.")).toBeInTheDocument();
+    expect(screen.getByText(/^Jawaban otomatis, bukan nasihat medis\./)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sumber jawaban" })).not.toBeInTheDocument();
+  });
+
   it("shows the route's message when the hourly limit is reached", async () => {
     askAssistant.mockRejectedValueOnce(
       new ApiError("Batas pertanyaan per jam sudah tercapai. Coba lagi nanti.", { kind: "http", status: 429, url: "/api/assistant" }),
@@ -280,6 +303,19 @@ describe("AssistantWidget for signed-in users", () => {
     await send(user, "apa itu cemas");
 
     expect(await screen.findByText(/Batas pertanyaan per jam sudah tercapai/)).toBeInTheDocument();
+  });
+
+  it("shows the assistant's 502 message without the HTTP status", async () => {
+    const message = "Asisten sedang tidak tersedia. Coba lagi sebentar lagi.";
+    askAssistant.mockRejectedValueOnce(
+      new ApiError(message, { kind: "http", status: 502, url: "/api/assistant" }),
+    );
+    const { user } = await openChat();
+
+    await send(user, "apa itu cemas");
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/HTTP 502/)).not.toBeInTheDocument();
   });
 
   it("shows a fixed message for an unexpected error", async () => {
