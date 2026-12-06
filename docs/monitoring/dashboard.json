@@ -1,0 +1,170 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Web requests and errors",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "WebRequests", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "Requests" }],
+          ["AWS/AmplifyGen3", "Web4xxErrors", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "4xx" }],
+          ["AWS/AmplifyGen3", "Web5xxErrors", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "5xx" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Web latency",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "WebLatency", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Average", "label": "Average" }],
+          ["AWS/AmplifyGen3", "WebLatency", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Maximum", "label": "Maximum" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Server rendering: invocations and duration",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "ComputeInvocations", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "Invocations" }],
+          ["AWS/AmplifyGen3", "ComputeDuration", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Average", "label": "Duration (avg)", "yAxis": "right" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Server rendering: peak memory",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "ComputeMaxMemoryUsed", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Maximum", "label": "Max memory used" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Firewall (WAF)",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "WafTotalRequests", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "Total" }],
+          ["AWS/AmplifyGen3", "WafBlockedRequests", "AppName", "harmonijiwa", "EnvironmentName", "production", { "stat": "Sum", "label": "Blocked" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 12,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Backend (Data API) requests and latency",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "BackendRequests", "AppName", "harmonijiwa", "EnvironmentName", "production", "Branch", "production", { "stat": "Sum", "label": "Requests" }],
+          ["AWS/AmplifyGen3", "BackendLatency", "AppName", "harmonijiwa", "EnvironmentName", "production", "Branch", "production", { "stat": "Average", "label": "Latency (avg)", "yAxis": "right" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 12,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Database connections and sign-ins",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "period": 300,
+        "metrics": [
+          ["AWS/AmplifyGen3", "DatabaseConnections", "AppName", "harmonijiwa", "EnvironmentName", "production", "Branch", "production", { "stat": "Maximum", "label": "DB connections (max)" }],
+          ["AWS/AmplifyGen3", "AuthSuccessCount", "AppName", "harmonijiwa", "EnvironmentName", "production", "Branch", "production", { "stat": "Sum", "label": "Sign-ins", "yAxis": "right" }]
+        ]
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 18,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Harmoni Assistant: requests and p95 latency (ms) per hour",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stacked": false,
+        "query": "SOURCE '/aws/amplifygen3/harmonijiwa/production/runtime-logs.local' | filter message like '\"route\":\"/api/assistant\"' | parse message /\"latencyMs\":(?<latencyMs>\\d+)/ | stats count(*) as requests, pct(latencyMs, 95) as p95_ms by bin(1h)"
+      }
+    },
+    {
+      "type": "log",
+      "x": 12,
+      "y": 18,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Harmoni Assistant: by status and mode",
+        "region": "ap-southeast-2",
+        "view": "table",
+        "query": "SOURCE '/aws/amplifygen3/harmonijiwa/production/runtime-logs.local' | filter message like '\"route\":\"/api/assistant\"' | parse message /\"status\":(?<status>\\d+)/ | parse message /\"latencyMs\":(?<latencyMs>\\d+)/ | parse message /\"mode\":\"(?<mode>[a-z]+)\"/ | stats count(*) as requests, avg(latencyMs) as avg_ms, pct(latencyMs, 95) as p95_ms by status, mode | sort requests desc"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 24,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "title": "Harmoni Assistant: fallbacks, errors and warnings",
+        "region": "ap-southeast-2",
+        "view": "table",
+        "query": "SOURCE '/aws/amplifygen3/harmonijiwa/production/runtime-logs.local' | filter message like '\"route\":\"/api/assistant\"' | parse message /\"status\":(?<status>\\d+)/ | parse message /\"fallback\":\"(?<fallback>[a-z0-9_]+)\"/ | parse message /\"error\":\"(?<error>[a-z0-9_]+)\"/ | parse message /\"warning\":\"(?<warning>[a-z]+)\"/ | filter ispresent(fallback) or ispresent(error) or ispresent(warning) | stats count(*) as requests by status, fallback, error, warning | sort requests desc"
+      }
+    }
+  ]
+}
