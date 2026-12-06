@@ -8,7 +8,7 @@ import { toVectorLiteral } from "@/lib/resources/ingest";
  * Harmoni Assistant: answers grounded in the clinic's public articles, or a
  * general mental-health answer without sources when none match; risky
  * questions get a fixed warning from a request check, Azure's content filter,
- * or the model (DESIGN.md amendment 3). Azure receives only the rules with the
+ * or the model (docs/DESIGN.md amendment 3). Azure receives only the rules with the
  * matched articles, up to 6 earlier turns and the message; journals,
  * appointments and patient records never leave the backend. The backend is
  * queried as the caller (their JWT), so row level security still applies.
