@@ -8,18 +8,17 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/karyawan/dashboard",
 }));
 
-const staffSession = { access_token: "staff-token", user: { email: "karyawan@harmoni.test", user_metadata: {} } };
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
+const staffSession = { user: { id: "staff-1", email: "karyawan@harmoni.test" } };
+vi.mock("@/lib/backend", () => ({
+  backend: () => ({
     auth: {
       getSession: () => Promise.resolve({ data: { session: staffSession }, error: null }),
-      refreshSession: () => Promise.resolve({ data: { session: staffSession }, error: null }),
       signOut: () => Promise.resolve({ error: null }),
     },
-  },
+  }),
 }));
 
-const syncProfile = vi.fn();
+const getRole = vi.fn();
 const listStaffAppointments = vi.fn();
 const listQueues = vi.fn();
 const updateAppointmentStatus = vi.fn();
@@ -27,7 +26,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    syncProfile: (...args: unknown[]) => syncProfile(...args),
+    getRole: (...args: unknown[]) => getRole(...args),
     listStaffAppointments: (...args: unknown[]) => listStaffAppointments(...args),
     listQueues: (...args: unknown[]) => listQueues(...args),
     updateAppointmentStatus: (...args: unknown[]) => updateAppointmentStatus(...args),
@@ -41,7 +40,7 @@ const doctor = { full_name: "dr. John Doe, Sp.KJ", role: "Psychiatrist" };
 const requested = {
   id: 11,
   service_type: "Konsultasi awal",
-  scheduled_at: "2026-10-26T13:00:00.000000Z",
+  scheduled_at: "2026-10-26T06:00:00+00:00", // 13:00 WIB
   status: "requested",
   patient: { full_name: "Sari Wulandari", phone_number: "08123456789" },
   employee: doctor,
@@ -51,8 +50,8 @@ describe("EmployeeDashboard", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-10-26T10:00:00+07:00"));
-    for (const mock of [syncProfile, listStaffAppointments, listQueues, updateAppointmentStatus]) mock.mockReset();
-    syncProfile.mockResolvedValue({ data: { role: "karyawan" } });
+    for (const mock of [getRole, listStaffAppointments, listQueues, updateAppointmentStatus]) mock.mockReset();
+    getRole.mockResolvedValue("karyawan");
     listStaffAppointments.mockResolvedValue({ data: [requested], total: 1, last_page: 1 });
   });
 
@@ -84,7 +83,7 @@ describe("EmployeeDashboard", () => {
     const queue = screen.getByRole("region", { name: /Antrean aktif/ });
     expect(await within(queue).findByText("Sari Wulandari")).toBeInTheDocument();
     expect(within(queue).getByText("Menunggu antrean")).toBeInTheDocument();
-    expect(updateAppointmentStatus).toHaveBeenCalledWith(11, { status: "confirmed" }, "staff-token");
+    expect(updateAppointmentStatus).toHaveBeenCalledWith(11, { status: "confirmed" });
     expect(listQueues).toHaveBeenCalledTimes(2);
   });
 });

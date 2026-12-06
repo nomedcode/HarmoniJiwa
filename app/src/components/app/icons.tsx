@@ -76,3 +76,21 @@ export function CheckIcon(props: IconProps) {
 export function SearchIcon(props: IconProps) {
   return <Icon {...props}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></Icon>;
 }
+
+export function BookIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z" />
+      <path d="M12 6.5v14" />
+    </Icon>
+  );
+}
+
+export function JournalIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z" />
+      <path d="M6 3.5v17M9.5 8.5h5.5M9.5 12h5.5" />
+    </Icon>
+  );
+}

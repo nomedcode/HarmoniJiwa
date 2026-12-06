@@ -76,9 +76,10 @@ describe("calendar helpers", () => {
 });
 
 describe("stored schedules", () => {
-  const stored = "2026-10-27T09:00:00.000000Z";
+  // 09:00 WIB as Postgres returns a timestamptz.
+  const stored = "2026-10-27T02:00:00+00:00";
 
-  it("shows the wall-clock time the patient picked", () => {
+  it("shows the clinic wall-clock time the patient picked", () => {
     expect(formatClinicSchedule(stored, "time")).toBe("09.00");
   });
 

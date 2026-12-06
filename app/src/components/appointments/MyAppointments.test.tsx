@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/auth/AuthProvider", () => ({
-  useAuth: () => ({ session: { access_token: "token-123" } }),
+  useAuth: () => ({ session: { user: { id: "patient-1" } } }),
 }));
 
 const listAppointments = vi.fn();
@@ -16,11 +16,12 @@ import { ApiError } from "@/lib/api";
 import { MyAppointments } from "@/components/appointments/MyAppointments";
 
 const doctor = { full_name: "dr. John Doe, Sp.KJ", role: "Psychiatrist" };
+// Real UTC timestamps as the Data API returns them: 02:00Z is 09:00 WIB.
 const appointments = [
-  { id: 1, service_type: "Konsultasi awal", scheduled_at: "2026-10-28T09:00:00.000000Z", status: "confirmed", employee: doctor },
-  { id: 2, service_type: "Kecemasan & mood", scheduled_at: "2026-10-30T13:00:00.000000Z", status: "requested", employee: doctor },
-  { id: 3, service_type: "Konsultasi remaja", scheduled_at: "2026-10-10T10:30:00.000000Z", status: "completed", employee: doctor },
-  { id: 4, service_type: "Konsultasi awal", scheduled_at: "2026-11-02T09:00:00.000000Z", status: "cancelled", employee: doctor },
+  { id: 1, service_type: "Konsultasi awal", scheduled_at: "2026-10-28T02:00:00+00:00", status: "confirmed", employee: doctor },
+  { id: 2, service_type: "Kecemasan & mood", scheduled_at: "2026-10-30T06:00:00+00:00", status: "requested", employee: doctor },
+  { id: 3, service_type: "Konsultasi remaja", scheduled_at: "2026-10-10T03:30:00+00:00", status: "completed", employee: doctor },
+  { id: 4, service_type: "Konsultasi awal", scheduled_at: "2026-11-02T02:00:00+00:00", status: "cancelled", employee: doctor },
 ];
 
 describe("MyAppointments", () => {
@@ -46,7 +47,7 @@ describe("MyAppointments", () => {
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent))
       .toEqual(["Konsultasi awal", "Kecemasan & mood"]);
-    expect(listAppointments).toHaveBeenCalledWith("token-123", 1);
+    expect(listAppointments).toHaveBeenCalledWith(1);
 
     await user.click(screen.getByRole("tab", { name: "Riwayat, 2 janji" }));
     expect(screen.getByRole("tab", { name: /Riwayat/ })).toHaveAttribute("aria-selected", "true");
@@ -74,6 +75,8 @@ describe("MyAppointments", () => {
     expect(steps.map((step) => step.dataset.state)).toEqual(["done", "current", "todo", "todo"]);
     expect(steps[1]).toHaveAttribute("aria-current", "step");
     expect(steps[1]).toHaveTextContent("Dikonfirmasi");
+    // 02:00Z renders in clinic time, not UTC.
+    expect(screen.getByText("09.00 WIB")).toBeInTheDocument();
   });
 
   it("invites the patient to book when nothing is upcoming", async () => {

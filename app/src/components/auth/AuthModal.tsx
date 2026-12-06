@@ -7,8 +7,8 @@ import styles from "./AuthModal.module.css";
 
 export function AuthModal() {
   const {
-    modalOpen, mode, error, notice, pendingEmail,
-    closeModal, setMode, setPendingEmail, signIn, signUp, resendVerification,
+    modalOpen, mode, error, notice,
+    closeModal, setMode, signIn, signUp,
   } = useAuth();
   const modalRef = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -56,8 +56,6 @@ export function AuthModal() {
               required
               placeholder="nama@email.com"
               autoComplete="email"
-              defaultValue={pendingEmail}
-              onChange={(event) => setPendingEmail(event.target.value)}
             />
           </label>
           <label htmlFor="auth-password">
@@ -67,13 +65,13 @@ export function AuthModal() {
               name="password"
               type="password"
               required
-              minLength={6}
-              placeholder="Minimal 6 karakter"
+              minLength={8}
+              placeholder="Minimal 8 karakter"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               aria-describedby="auth-password-hint"
             />
           </label>
-          <p className="form-hint" id="auth-password-hint">Gunakan minimal 6 karakter.</p>
+          <p className="form-hint" id="auth-password-hint">Gunakan minimal 8 karakter.</p>
           <div role="alert" aria-live="assertive">
             {error && <p className="form-error">{error}</p>}
           </div>
@@ -83,15 +81,6 @@ export function AuthModal() {
           <button className="primary-button form-submit" type="submit" disabled={submitting}>
             {mode === "login" ? "Masuk" : "Buat akun"}
           </button>
-          {pendingEmail && (
-            <button
-              className="text-button form-submit"
-              type="button"
-              onClick={() => void resendVerification()}
-            >
-              Kirim ulang email verifikasi
-            </button>
-          )}
         </form>
         <button
           className={`text-button ${styles.switch}`}

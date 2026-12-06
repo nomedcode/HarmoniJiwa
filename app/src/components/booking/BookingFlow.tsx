@@ -50,7 +50,7 @@ function BookingSteps({ now }: { now: ClinicMoment }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session?.access_token) {
+    if (!session) {
       openModal("Masuk terlebih dahulu untuk membuat janji.");
       return;
     }
@@ -75,7 +75,7 @@ function BookingSteps({ now }: { now: ClinicMoment }) {
         service_type: String(formData.get("service") ?? ""),
         schedule: `${date} ${time}`,
         employee_id: chosenDoctorId,
-      }, session.access_token);
+      });
       setSubmitted(true);
     } catch (submitError) {
       setError(submitError instanceof ApiError && submitError.status === 401

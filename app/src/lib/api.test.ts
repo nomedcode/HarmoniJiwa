@@ -1,16 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiRequest, formatApiError } from "@/lib/api";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-function stubFetch(response: Response | Error) {
-  const fetchMock = vi.fn<typeof fetch>(() =>
-    response instanceof Error ? Promise.reject(response) : Promise.resolve(response));
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+import { describe, expect, it } from "vitest";
+import { ApiError, formatApiError, toApiError } from "@/lib/api";
 
 describe("formatApiError", () => {
   it("appends the HTTP status when present", () => {
@@ -29,35 +18,46 @@ describe("formatApiError", () => {
   });
 });
 
-describe("apiRequest", () => {
-  it("sends the bearer token and returns the parsed payload", async () => {
-    const fetchMock = stubFetch(new Response(JSON.stringify({ data: [{ id: 1 }] }), { status: 200 }));
-
-    const result = await apiRequest<{ data: { id: number }[] }>("employees", {}, "token-abc");
-
-    expect(result.data[0].id).toBe(1);
-    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
-    expect(headers.get("Authorization")).toBe("Bearer token-abc");
-    expect(headers.get("Accept")).toBe("application/json");
+describe("toApiError", () => {
+  it("maps a database function code to its message and status", () => {
+    const error = toApiError({ code: "P0001", message: "SLOT_TAKEN" }, 400, "rpc/book_appointment");
+    expect(error).toMatchObject({
+      name: "ApiError",
+      kind: "http",
+      status: 409,
+      message: "Jadwal tersebut sudah tidak tersedia.",
+      payload: { code: "SLOT_TAKEN" },
+    });
   });
 
-  it("maps a 401 response to an ApiError that carries status and payload", async () => {
-    stubFetch(new Response(JSON.stringify({ message: "Token ditolak." }), { status: 401 }));
-
-    await expect(apiRequest("auth/sync", { method: "POST", body: "{}" }))
-      .rejects.toMatchObject({ name: "ApiError", kind: "http", status: 401, message: "Token ditolak." });
+  it("reports a network error when there is no HTTP status", () => {
+    expect(toApiError({ message: "Failed to fetch" }, undefined, "employees")).toMatchObject({ kind: "network", status: 0 });
   });
 
-  it("uses a default message when the backend body has no message", async () => {
-    stubFetch(new Response("", { status: 403 }));
-
-    await expect(apiRequest("staff/appointments"))
-      .rejects.toThrow("Akses ke endpoint ini ditolak.");
+  it("explains a 503 as the database waking up", () => {
+    expect(toApiError({ message: "unavailable" }, 503, "employees").message).toMatch(/baru bangun dari jeda/);
   });
 
-  it("reports a network error when fetch rejects", async () => {
-    stubFetch(new TypeError("Failed to fetch"));
+  it("treats an RLS denial as access denied", () => {
+    expect(toApiError({ code: "42501", message: "permission denied" }, 403, "journal_entries").message)
+      .toBe("Akses ke data ini ditolak.");
+  });
 
-    await expect(apiRequest("employees")).rejects.toMatchObject({ kind: "network" });
+  it.each([
+    [401, "Akses ke data ini ditolak."],
+    [403, "Akses ke data ini ditolak."],
+    [409, "Data bentrok dengan data lain. Muat ulang lalu coba lagi."],
+  ])("maps HTTP %i without a known code to a readable message", (status, message) => {
+    expect(toApiError({ code: "", message: "x" }, status, "appointments")).toMatchObject({ kind: "http", status, message });
+  });
+
+  it("treats a 422 as invalid data", () => {
+    expect(toApiError({ code: "22P02", message: "bad input" }, 422, "appointments").message)
+      .toBe("Data yang dikirim tidak valid.");
+  });
+
+  it("falls back to the HTTP status for anything else", () => {
+    expect(toApiError({ code: "XX000", message: "boom" }, 500, "appointments").message)
+      .toBe("Server mengembalikan HTTP 500.");
   });
 });

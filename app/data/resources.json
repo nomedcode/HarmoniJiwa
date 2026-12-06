@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "mengenal-depresi",
+    "title": "Mengenal depresi",
+    "summary": "Depresi adalah gangguan mental yang umum dan bisa diobati. Kenali tandanya, hal yang bisa kamu lakukan sendiri, dan kapan perlu mencari bantuan.",
+    "content": "Depresi (gangguan depresi) adalah gangguan mental yang umum. Tanda utamanya adalah suasana hati yang tertekan, seperti merasa sedih, mudah tersinggung, atau hampa, yang berlangsung hampir sepanjang hari, hampir setiap hari, selama setidaknya dua minggu.\n\nGejala lain dapat berupa rasa bersalah yang berlebihan atau merasa diri tidak berharga, hingga pikiran tentang kematian atau bunuh diri.\n\nBeberapa hal yang bisa kamu lakukan: tetap lakukan kegiatan yang dulu kamu sukai, berolahraga secara teratur meski hanya jalan kaki sebentar, serta hindari atau kurangi alkohol dan jangan menggunakan narkoba, karena keduanya dapat memperburuk depresi.\n\nDepresi bisa ditangani secara efektif, antara lain dengan terapi psikologis dan obat. Jika kamu merasakan gejala depresi, carilah bantuan dan bicarakan dengan tenaga kesehatan seperti dokter atau konselor.\n\nJika kamu merasa berada dalam bahaya langsung untuk menyakiti diri sendiri, segera hubungi layanan darurat atau layanan krisis yang tersedia.",
+    "category": "Suasana hati",
+    "source_name": "WHO: Depressive disorder (depression)",
+    "source_url": "https://www.who.int/news-room/fact-sheets/detail/depression",
+    "language": "id"
+  },
+  {
+    "slug": "mengenal-gangguan-kecemasan",
+    "title": "Mengenal gangguan kecemasan",
+    "summary": "Gangguan kecemasan adalah gangguan mental yang paling umum di dunia. Pelajari tandanya, cara menenangkan diri, dan pentingnya mencari penanganan.",
+    "content": "Gangguan kecemasan adalah gangguan mental yang paling umum di dunia, dialami sekitar 470 juta orang pada tahun 2023. Orang dengan gangguan kecemasan sering merasakan takut dan khawatir yang intens dan berlebihan.\n\nGejalanya dapat berupa sulit berkonsentrasi atau mengambil keputusan, jantung berdebar, serta berkeringat, gemetar, atau tubuh bergetar. Gejala ini biasanya berlangsung dalam waktu lama, setidaknya beberapa bulan.\n\nBeberapa hal yang bisa kamu coba: pelajari teknik relaksasi seperti bernapas perlahan dan relaksasi otot progresif, serta biasakan meditasi kesadaran penuh (mindfulness), meski hanya beberapa menit setiap hari.\n\nAda beberapa penanganan yang efektif untuk gangguan kecemasan, tetapi hanya sekitar 1 dari 4 orang yang membutuhkan (27,6%) yang mendapat penanganan. Jika kamu merasakan gejala kecemasan, carilah bantuan.",
+    "category": "Kecemasan",
+    "source_name": "WHO: Anxiety disorders",
+    "source_url": "https://www.who.int/news-room/fact-sheets/detail/anxiety-disorders",
+    "language": "id"
+  },
+  {
+    "slug": "apa-itu-kesehatan-mental",
+    "title": "Apa itu kesehatan mental",
+    "summary": "Kesehatan mental membantu kita menghadapi tekanan hidup. Banyak kondisi kesehatan mental bisa ditangani secara efektif, paling baik lewat layanan di tengah masyarakat.",
+    "content": "Kesehatan mental adalah keadaan sejahtera secara mental yang memungkinkan seseorang menghadapi tekanan hidup.\n\nDi seluruh dunia, lebih dari satu miliar orang hidup dengan kondisi kesehatan mental. Orang yang menghadapi keadaan sulit memiliki risiko lebih tinggi untuk mengalaminya.\n\nBanyak kondisi kesehatan mental dapat ditangani secara efektif dengan biaya yang relatif rendah. Ada strategi yang terjangkau, efektif, dan bisa dijalankan untuk meningkatkan, melindungi, dan memulihkan kesehatan mental.\n\nPerawatan paling baik diberikan melalui layanan kesehatan mental berbasis masyarakat, yang terpadu dengan layanan kesehatan umum, misalnya di rumah sakit umum dan di layanan kesehatan primer.",
+    "category": "Dasar",
+    "source_name": "WHO: Mental health",
+    "source_url": "https://www.who.int/news-room/fact-sheets/detail/mental-health-strengthening-our-response",
+    "language": "id"
+  }
+]

@@ -109,14 +109,14 @@ export function isClosedDay(date: string): boolean {
 }
 
 /**
- * Laravel runs in UTC and stores the submitted "YYYY-MM-DD HH:mm" as-is, so the
- * UTC fields of `scheduled_at` are the clinic wall-clock time the patient picked.
+ * `scheduled_at` is a real instant (timestamptz): book_appointment reads the
+ * submitted "YYYY-MM-DD HH:mm" as Asia/Jakarta time, so it is shown in that zone.
  */
 export function formatClinicSchedule(value: string | undefined, style: "full" | "date" | "time" = "full"): string {
   if (!value) return "Jadwal belum tersedia";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const options: Intl.DateTimeFormatOptions = { timeZone: "UTC" };
+  const options: Intl.DateTimeFormatOptions = { timeZone: site.timeZone };
   if (style !== "time") Object.assign(options, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   if (style !== "date") Object.assign(options, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   return new Intl.DateTimeFormat(site.locale, options).format(date);
@@ -126,14 +126,15 @@ export function formatClinicSchedule(value: string | undefined, style: "full" | 
 export function scheduleDate(value: string | undefined): string {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? "" : clinicMoment(date).date;
 }
 
 /** True when the stored schedule is still ahead of the given clinic moment. */
 export function isUpcoming(value: string | undefined, now: ClinicMoment): boolean {
-  const date = scheduleDate(value);
-  if (!date) return false;
-  if (date !== now.date) return date > now.date;
-  const stored = new Date(value!);
-  return stored.getUTCHours() * 60 + stored.getUTCMinutes() > now.minutes;
+  if (!value) return false;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return false;
+  const stored = clinicMoment(at);
+  if (stored.date !== now.date) return stored.date > now.date;
+  return stored.minutes > now.minutes;
 }

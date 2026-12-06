@@ -13,7 +13,5 @@ export default defineConfig({
     // (which has no media query support) would hide responsive elements.
     css: false,
     restoreMocks: true,
-    // The API client reads this at import time; .env.local is not loaded here.
-    env: { NEXT_PUBLIC_API_URL: "http://127.0.0.1:8000/api/v1" },
   },
 });
