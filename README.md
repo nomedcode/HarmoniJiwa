@@ -108,10 +108,12 @@ Run from `app/`:
 
 ```bash
 aws amplifygen3 deploy                       # preview (the default)
-aws amplifygen3 deploy --env production
+npm run deploy:production                    # production, recorded as a GitHub deployment
 aws amplifygen3 migration list --env production
 aws amplifygen3 rollback --env production    # back to the previous deployment
 ```
+
+`npm run deploy:production` runs `aws amplifygen3 deploy --env production` and updates the repo's GitHub Production environment. It needs a clean tree at `origin/main` and `gh auth login`; add `-- --dry-run` to run only the checks. A raw `aws amplifygen3 deploy --env production` or a rollback does not update GitHub.
 
 A deploy applies pending migrations. Each environment has its own variables; set them with `aws amplifygen3 var set --env <env>`.
 
