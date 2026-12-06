@@ -45,12 +45,7 @@ docs/DESIGN.md    Design notes
 
 ## Architecture
 
-```text
-Browser
-  -> Amplify hosting (Next.js)
-       -> Amplify backend (auth, Postgres with row-level security)
-       -> Amazon Bedrock (assistant route only, server-side)
-```
+![Harmoni Jiwa preview architecture on AWS Amplify and Amazon Bedrock](docs/screenshots/architecture-bedrock.png)
 
 Every signed-in user is a patient. A user becomes staff only when an operator adds a row to `public.staff_members` with `aws amplifygen3 db query`. The browser can never grant that role.
 
