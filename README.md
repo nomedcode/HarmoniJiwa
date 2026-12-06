@@ -1,19 +1,19 @@
 # Harmoni Jiwa
 
-<img width="926" height="385" alt="image" src="https://github.com/user-attachments/assets/40b033d4-a41d-4dd2-b955-ae1b07ef35ed" />
-<img width="926" height="494" alt="image" src="https://github.com/user-attachments/assets/8decb73b-42dc-46f1-97bc-330888e25c29" />
+![Harmoni Jiwa beranda](docs/screenshots/home.png)
+![Artikel di /sumber](docs/screenshots/sumber.png)
 
 Booking platform for psychiatric consultations, with a private journal, public mental-health articles, and the Harmoni Assistant. A Next.js app on AWS Amplify Gen3, which provides hosting, sign-in, and a Postgres backend.
 
 ## Contents
 
 - [Overview](#overview)
-- [Tech Stack](#tech-stack)
-- [Repository Structure](#repository-structure)
+- [Tech stack](#tech-stack)
+- [Repository structure](#repository-structure)
 - [Architecture](#architecture)
 - [Harmoni Assistant](#harmoni-assistant)
 - [Prerequisites](#prerequisites)
-- [Running Locally](#running-locally)
+- [Running locally](#running-locally)
 - [Testing](#testing)
 - [Deploying](#deploying)
 - [Troubleshooting](#troubleshooting)
@@ -23,7 +23,7 @@ Booking platform for psychiatric consultations, with a private journal, public m
 
 Patients book consultations at `/booking`, see their appointments at `/janji-saya`, and keep a private journal at `/jurnal`. Staff manage appointments at `/karyawan/dashboard`. Visitors read articles at `/sumber` and search them with the assistant; signed-in users can also chat with it.
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
 |---|---|
@@ -33,7 +33,7 @@ Patients book consultations at `/booking`, see their appointments at `/janji-say
 | Testing | Vitest and React Testing Library; integration tests against a running backend |
 | Hosting | AWS Amplify Gen3 in `ap-southeast-2`, with `preview` and `production` environments |
 
-## Repository Structure
+## Repository structure
 
 ```text
 app/              Next.js app and Amplify config (amplify.jsonc)
@@ -80,7 +80,7 @@ Each request logs one JSON line with `route`, `status`, `latencyMs`, `mode`, `hi
 | Docker | The local backend container |
 | AWS credentials (`aws login`) | Cloud commands and article ingest |
 
-## Running Locally
+## Running locally
 
 ```bash
 cd app
