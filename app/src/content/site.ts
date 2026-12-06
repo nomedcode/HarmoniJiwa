@@ -22,8 +22,8 @@ export const site = {
 } as const;
 
 /**
- * Canonical origin used by metadata, sitemap and robots. Vercel exposes
- * NEXT_PUBLIC_SITE_URL in production; localhost keeps development output valid.
+ * Canonical origin used by metadata, sitemap and robots. Amplify sets
+ * NEXT_PUBLIC_SITE_URL for production; localhost keeps development output valid.
  */
 export const siteUrl = (
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"
