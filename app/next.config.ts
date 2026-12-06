@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["169.254.83.107"],
+  // Stop `next dev` from writing AGENTS.md and CLAUDE.md into app/.
+  agentRules: false,
   // Set by `aws amplifygen3 local run` and by every Amplify deployment. Both
   // are public by design (the key grants only anon / the signed-in user's
   // RLS-scoped role). Never inline anything that grants service_role.
