@@ -1,5 +1,5 @@
 /**
- * Azure OpenAI v1 REST API, called with fetch: DESIGN.md exception 1 allows no
+ * Azure OpenAI v1 REST API, called with fetch: docs/DESIGN.md exception 1 allows no
  * AI SDK. Server code only (the /api/assistant route and the ingest script):
  * the key is a server environment variable, never inlined into the browser
  * bundle (it is not NEXT_PUBLIC_ and not in next.config.ts `env`).
