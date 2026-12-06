@@ -1,65 +1,49 @@
-# Harmoni Jiwa — Frontend
+# Harmoni Jiwa — App
 
-Next.js frontend for booking psychiatric consultation appointments.
+Next.js (App Router) app for Harmoni Jiwa: patient booking, private journal, public articles, the staff dashboard and the Harmoni Assistant. It runs on AWS Amplify Gen3. Stack, architecture, prerequisites and deploys are in the [root README](../README.md).
 
-## Local Development
+## Commands
 
-```powershell
-Copy-Item .env.local.example .env.local
-npm install
-npm run dev
+Run from this folder:
+
+```bash
+npm ci
+aws amplifygen3 local run    # backend container, pending migrations, then npm run dev on http://localhost:3000
+npm run lint
+npm test                     # Vitest + React Testing Library (jsdom); npm run test:watch while developing
+npm run build
+npm run test:integration     # needs AMPLIFY_BACKEND_URL of a running backend
 ```
 
-Open `http://localhost:3000`.
+Deploying is covered in [Deploying](../README.md#deploying).
 
 ## Structure
 
 ```text
 src/
-  app/                 App Router routes, layout, metadata, robots.ts, sitemap.ts
-  components/auth/     AuthProvider (Supabase session state) and AuthModal
-  components/landing/  Landing page sections, one file per section
+  app/(public)/        Public pages: /sumber articles
+  app/(app)/           Signed-in patient pages: /booking, /janji-saya, /jurnal
+  app/karyawan/        Staff pages
+  app/api/assistant/   Harmoni Assistant route (server-only)
+  app/                 Root layout, landing page, robots.ts, sitemap.ts
+  components/          UI by feature: auth, booking, appointments, journal, assistant, landing
   content/             Static copy and clinic constants
-  hooks/                useFocusTrap for dialogs
-  lib/                 Laravel API client, Supabase client, JSON-LD helpers
+  hooks/               useClinicNow, useFocusTrap
+  lib/                 Backend client (backend.ts), data access (api.ts), Azure OpenAI (ai/),
+                       crisis rules (assistant/), article ingest and search (resources/)
+migrations/            SQL migrations, applied on deploy and by `local run`
+scripts/               ingest-resources.ts loads articles
+tests/integration/     Tests against a running backend
 ```
 
-The landing page is a Server Component. Only `SiteHeader`, `BookingForm`, and `AuthModal` run on the client. Styling uses global design tokens in `src/app/globals.css` plus per-component CSS Modules.
+Styling uses design tokens in `src/app/globals.css` plus per-component CSS Modules.
 
 ## Environment Variables
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable-or-anon-key>
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
+| Variable | Side | Used for |
+| --- | --- | --- |
+| `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | server | Backend client; `local run` provides them locally |
+| `NEXT_PUBLIC_SITE_URL` | browser | Canonical URL, OpenGraph, `robots.txt`, `sitemap.xml` |
+| `AZURE_OPENAI_*` (4) | server only | The assistant; see [Harmoni Assistant](../README.md#harmoni-assistant) |
 
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` is a public browser key. Never use the `service_role` or any secret key in the frontend. `NEXT_PUBLIC_SITE_URL` is used for the canonical URL, OpenGraph tags, `robots.txt`, and `sitemap.xml` — set it to the production domain on Vercel.
-
-For local simulation, `NEXT_PUBLIC_SUPABASE_URL` is `http://127.0.0.1:54321` (the Supabase CLI stack in `supabase/`) with the publishable key from `supabase status` — see the root README quickstart.
-
-Restart `npm run dev` after changing `.env.local`.
-
-## Validation
-
-```powershell
-npm run lint
-npm run build
-npm test
-```
-
-`npm test` runs Vitest with React Testing Library in a jsdom environment. Use `npm run test:watch` while developing.
-
-## Deploying to Vercel
-
-Import the GitHub repository, set `app` as the Root Directory, then configure the environment variables above in Vercel Project Settings. In production, `NEXT_PUBLIC_API_URL` must be an HTTPS URL reachable from the browser — never `127.0.0.1`, a private Proxmox IP, or an internal Tailscale hostname.
-
-Build command: `npm run build`
-Output: Next.js default
-
-## API Testing
-
-Use the Postman collection in the repository root (`postman/`). Keep local bearer tokens in the git-ignored environment file only. Do not ship debug pages to production.
-
-The API client has a 10-second timeout and surfaces the request URL, HTTP status, Laravel JSON message, or the underlying network/CORS error when a request fails.
+Azure variables must never carry a `NEXT_PUBLIC_` prefix. Never commit environment files.
