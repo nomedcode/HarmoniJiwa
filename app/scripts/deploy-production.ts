@@ -19,6 +19,7 @@ import {
   statusRequest,
   summarize,
   treeProblem,
+  type StatusRequest,
 } from "../src/lib/deploy/github-deployment";
 
 function fail(message: string): never {
@@ -32,12 +33,17 @@ function messageOf(error: unknown): string {
 
 function run(command: string, args: string[], options: SpawnSyncOptions = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options });
-  if (result.error) fail(`${command} could not start: ${result.error.message}`);
-  return { status: result.status ?? 1, stdout: String(result.stdout ?? ""), stderr: String(result.stderr ?? "") };
+  return {
+    error: result.error,
+    status: result.status ?? 1,
+    stdout: String(result.stdout ?? ""),
+    stderr: String(result.stderr ?? ""),
+  };
 }
 
 function must(command: string, args: string[]): string {
   const result = run(command, args);
+  if (result.error) fail(`${command} could not start: ${result.error.message}`);
   if (result.status !== 0) fail(`${command} ${args.join(" ")} failed: ${result.stderr.trim()}`);
   return result.stdout;
 }
@@ -46,8 +52,20 @@ function ghPost(path: string, body: object): { id?: number } {
   const result = run("gh", ["api", `repos/${REPO}/${path}`, "--method", "POST", "--input", "-"], {
     input: JSON.stringify(body),
   });
+  if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr.trim() || `gh api ${path} exited ${result.status}`);
   return JSON.parse(result.stdout) as { id?: number };
+}
+
+/** Posts a deployment status; warns instead of throwing, since the deploy outcome matters more. */
+function postStatus(id: number, status: StatusRequest): boolean {
+  try {
+    ghPost(`deployments/${id}/statuses`, status);
+    return true;
+  } catch (error) {
+    console.error(`deploy-production: GitHub deployment ${id} not set to ${status.state}: ${messageOf(error)}`);
+    return false;
+  }
 }
 
 function main() {
@@ -60,6 +78,7 @@ function main() {
   const problem = treeProblem(must("git", ["status", "--porcelain"]), head, must("git", ["rev-parse", "origin/main"]));
   if (problem) fail(problem);
   must("gh", ["auth", "status"]);
+  must("aws", ["--version"]);
 
   const deployment = deploymentRequest(head);
   if (dryRun) {
@@ -68,13 +87,17 @@ function main() {
     return;
   }
 
-  let id: number | undefined;
+  let id: number;
   try {
-    id = ghPost("deployments", deployment).id;
-    if (!id) throw new Error("GitHub returned no deployment id");
-    ghPost(`deployments/${id}/statuses`, { state: "in_progress", description: "Deploying to AWS Amplify Gen3" });
+    const created = ghPost("deployments", deployment).id;
+    if (!created) throw new Error("GitHub returned no deployment id");
+    id = created;
   } catch (error) {
-    fail(`nothing deployed, GitHub record failed: ${messageOf(error)}`);
+    fail(`nothing deployed, GitHub deployment not created: ${messageOf(error)}`);
+  }
+  if (!postStatus(id, { state: "in_progress", description: "Deploying to AWS Amplify Gen3" })) {
+    postStatus(id, { state: "error", description: "Not deployed: GitHub status update failed" });
+    fail("nothing deployed, GitHub status update failed");
   }
 
   // Progress goes to the terminal (stderr); stdout is the deployment JSON, which
@@ -82,16 +105,16 @@ function main() {
   const deploy = run("aws", ["amplifygen3", "deploy", "--env", "production", "--output", "json"], {
     stdio: ["inherit", "pipe", "inherit"],
   });
+  if (deploy.error) {
+    postStatus(id, { state: "error", description: "Amplify deploy did not run to completion" });
+    fail(`aws amplifygen3 deploy: ${deploy.error.message}`);
+  }
   console.log(summarize(deploy.stdout));
 
   const status = statusRequest(deploy.stdout, deploy.status);
-  try {
-    ghPost(`deployments/${id}/statuses`, status);
-    console.log(`GitHub deployment ${id}: ${status.state}`);
-  } catch (error) {
-    console.error(`deploy-production: GitHub deployment ${id} still shows in_progress: ${messageOf(error)}`);
-  }
-  process.exit(deploy.status);
+  if (postStatus(id, status)) console.log(`GitHub deployment ${id}: ${status.state}`);
+  // Exit 0 with unreadable output is not a success the caller can trust.
+  process.exit(status.state === "error" ? 1 : deploy.status);
 }
 
 main();
