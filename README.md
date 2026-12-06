@@ -40,7 +40,7 @@ app/              Next.js app and Amplify config (amplify.jsonc)
 app/migrations/   SQL migrations, applied on deploy and by `local run`
 app/data/         Article source (resources.json)
 app/scripts/      ingest-resources.ts loads articles and their embeddings
-DESIGN.md         Design notes
+docs/DESIGN.md    Design notes
 ```
 
 ## Architecture

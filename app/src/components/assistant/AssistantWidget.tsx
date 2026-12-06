@@ -31,7 +31,7 @@ const MAX_HISTORY = 6;
 const MAX_TURN_CHARS = 500;
 
 /**
- * Harmoni Assistant (DESIGN.md amendment 3). Visitors get a reading search;
+ * Harmoni Assistant (docs/DESIGN.md amendment 3). Visitors get a reading search;
  * signed-in users chat with sourced or general answers.
  * Floating bottom-left; a bottom sheet under 960px. The crisis check runs in
  * the browser first, so the contacts show even if the server is down.
