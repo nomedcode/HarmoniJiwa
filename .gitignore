@@ -4,10 +4,6 @@
 !.env.example
 !.env.*.example
 
-# Postman environments hold live bearer tokens; commit the example instead.
-postman/environments/*.environment.yaml
-!postman/environments/*.example.yaml
-
 # Database dumps may contain patient PII.
 *.dump/
 *.sql
@@ -18,20 +14,6 @@ postman/environments/*.environment.yaml
 node_modules/
 .next/
 out/
-app/.vercel/
-
-# PHP / Laravel
-backend/vendor/
-backend/storage/*.key
-backend/storage/logs/*.log
-backend/storage/framework/cache/*
-backend/storage/framework/sessions/*
-backend/storage/framework/views/*
-backend/bootstrap/cache/*.php
-backend/database/*.sqlite
-
-# Machine-specific Supabase ids recorded by scripts/supabase_demo_users.py
-backend/database/seeders/demo-user-ids.json
 
 # OS and editor
 .DS_Store
@@ -40,9 +22,7 @@ Thumbs.db
 .idea/
 
 # Test and build artifacts
-.phpunit.result.cache
 coverage/
 
 # markdown (keep README.md files tracked; exclude internal/AI-agent docs)
 PRD.md
-postman/documents/API-CONTRACT.md
