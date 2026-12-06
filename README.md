@@ -11,6 +11,7 @@ Appointment booking platform for psychiatric consultations. Monorepo containing 
 - [Tech Stack](#tech-stack)
 - [Repository Structure](#repository-structure)
 - [Architecture](#architecture)
+- [Harmoni Assistant](#harmoni-assistant)
 - [Prerequisites](#prerequisites)
 - [Running the Application](#running-the-application)
   - [Option A — Local Development](#option-a--local-development)
@@ -68,6 +69,23 @@ Vercel and public browsers are not automatically part of a private network (e.g.
 3. Frontend and backend run on the same private network (internal-only deployment).
 
 Every API request must still carry a Supabase JWT, and its authorization is validated by Laravel.
+
+## Harmoni Assistant
+
+`POST /api/assistant` (`app/src/app/api/assistant/route.ts`) answers in Indonesian using Azure OpenAI and the clinic's published articles. Chat requires sign-in; a missing session returns 401 `AUTH_REQUIRED`.
+
+| Mode | When | Response |
+|---|---|---|
+| `vector` / `fts` | Vector search, or text search as fallback, finds articles | Answer with source links |
+| `general` | Both searches succeed and return no articles | General answer with a fixed disclosure, no sources |
+| `warning` | Request matches a covered risky topic | Fixed warning, no sources |
+| `crisis` | Crisis language detected | Crisis contacts |
+
+If retrieval fails or returns malformed results and no usable articles remain, the route returns 503 instead of a general answer. Provider errors keep their HTTP status and show fixed Indonesian copy. Recent crisis follow-ups still include the contacts.
+
+Server-only environment variables: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. None of them may be `NEXT_PUBLIC_`.
+
+Each request logs one JSON line with `route`, `status`, `latencyMs`, `mode`, `hits`, `fallback` (`vector_empty`, `vector_invalid`, `vector_error`, or an Azure error code), `error`, and `warning`.
 
 ## Prerequisites
 
