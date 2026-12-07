@@ -1,7 +1,5 @@
 # Harmoni Jiwa
 
-[Live app](https://harmonijiwa.faiq.codes) · [Submission evidence](docs/SUBMISSION-EVIDENCE.md)
-
 ![Harmoni Jiwa beranda](docs/screenshots/home.png)
 ![Artikel di /sumber](docs/screenshots/sumber.png)
 
@@ -47,7 +45,7 @@ docs/DESIGN.md    Design notes
 
 ## Architecture
 
-![Harmoni Jiwa preview architecture on AWS Amplify and Amazon Bedrock](docs/screenshots/architecture-bedrock.png)
+![Harmoni Jiwa architecture on AWS Amplify and Amazon Bedrock](docs/screenshots/architecture-bedrock.png)
 
 Every signed-in user is a patient. A user becomes staff only when an operator adds a row to `public.staff_members` with `aws amplifygen3 db query`. The browser can never grant that role.
 
