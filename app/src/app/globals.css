@@ -219,3 +219,20 @@ input:focus, select:focus { border-color: var(--coral-text); box-shadow: 0 1px 0
 .form-error { margin: 8px 0 18px; color: var(--danger); font: 0.8125rem/1.5 var(--font-sans); }
 .form-hint { margin: 8px 0 18px; color: var(--muted); font: 0.8125rem/1.5 var(--font-sans); }
 .form-note { margin: 8px 0 18px; color: var(--ink); font: 0.8125rem/1.5 var(--font-sans); }
+
+/* ---------- PAGE TRANSITIONS (PageTransition.tsx) ---------- */
+/* Old page leaves fast; new page settles in once it is gone. Shells stay put. */
+::view-transition { pointer-events: none; }
+::view-transition-old(.page-exit) { animation: 140ms ease-in both page-fade reverse; }
+::view-transition-new(.page-enter) {
+  animation:
+    260ms cubic-bezier(.16, .68, .3, 1) 100ms both page-fade,
+    360ms cubic-bezier(.16, .68, .3, 1) both page-rise;
+}
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-rise { from { transform: translateY(8px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}

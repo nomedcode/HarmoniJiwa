@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { SectionTransition } from "@/components/app/PageTransition";
 import { site, siteUrl } from "@/content/site";
 import "./globals.css";
 
@@ -62,7 +63,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${newsreader.variable} ${plusJakartaSans.variable}`}
       data-scroll-behavior="smooth"
     >
-      <body>{children}</body>
+      <body>
+        <SectionTransition>{children}</SectionTransition>
+      </body>
     </html>
   );
 }
