@@ -22,7 +22,7 @@ export function Hero() {
           <a className="secondary-button" href="#dokter">Kenali dokter kami</a>
         </div>
       </Reveal>
-      <Reveal delay={140}>
+      <Reveal delay={140} className={styles.mediaWrap}>
         <div className={styles.media} role="img" aria-label="Ilustrasi ruang konsultasi yang tenang">
           <div className={styles.lamp} />
           <div className={styles.sun} />
