@@ -1,0 +1,48 @@
+name: Sync production deployment
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: sync-production-deployment
+  queue: max
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s .github/scripts -v
+      - name: Ensure the AWS CLI supports Amplify Gen3
+        shell: bash
+        run: |
+          if aws amplifygen3-api list-deployments-for-environment \
+            --generate-cli-skeleton input >/dev/null 2>&1; then
+            exit 0
+          fi
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --proto '=https' \
+            --output awscli.zip \
+            https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.4.zip
+          echo 'a654850d234fcb8ed2aecd6a659e0304655e91f3a6a2767fdf714a2406ffd0d0  awscli.zip' \
+            | sha256sum --check
+          unzip -q awscli.zip
+          ./aws/install --install-dir "$RUNNER_TEMP/aws-cli" --bin-dir "$RUNNER_TEMP/aws-bin"
+          echo "$RUNNER_TEMP/aws-bin" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-region: ap-southeast-2
+          role-to-assume: arn:aws:iam::172277584009:role/HarmoniJiwaGitHubDeploymentSync
+          allowed-account-ids: '172277584009'
+      - name: Record successful deploy and remove older GitHub records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/sync_production_deployments.py
