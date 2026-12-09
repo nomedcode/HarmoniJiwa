@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AppShell } from "./AppShell";
+import { PageTransition } from "./PageTransition";
 import styles from "./PatientFrame.module.css";
 
 type PatientFrameProps = {
@@ -31,7 +32,7 @@ export function PatientFrame({ children, requireSession = true }: PatientFramePr
     content = (
       <section className={styles.gate} aria-labelledby="gate-title">
         <h1 id="gate-title">Masuk untuk melanjutkan</h1>
-        <p>Jadwal dan janji konsultasi tersimpan di akun pasien kamu. Masuk atau buat akun dulu, lalu pilih waktunya.</p>
+        <p>Janji konsultasi dan jurnalmu tersimpan di akun pasien kamu. Masuk atau buat akun dulu untuk melanjutkan.</p>
         <div className={styles.gateActions}>
           <button className="primary-button" type="button" onClick={() => openModal()}>Masuk</button>
           <Link className="secondary-button" href="/">Kembali ke beranda</Link>
@@ -48,7 +49,7 @@ export function PatientFrame({ children, requireSession = true }: PatientFramePr
       onSignOut={session ? () => void signOut() : undefined}
       onSignIn={session ? undefined : () => openModal()}
     >
-      {content}
+      <PageTransition>{content}</PageTransition>
       <AssistantWidget />
     </AppShell>
   );

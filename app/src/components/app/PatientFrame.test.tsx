@@ -2,6 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/sumber" }));
+// ViewTransition ships only in Next's bundled React canary, not the stable React Vitest loads.
+vi.mock("@/components/app/PageTransition", () => ({
+  PageTransition: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const openModal = vi.fn();
 const auth = {

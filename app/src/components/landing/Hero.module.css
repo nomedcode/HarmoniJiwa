@@ -3,7 +3,8 @@
   display: grid;
   justify-items: center;
   gap: clamp(36px, 6vw, 64px);
-  padding: clamp(36px, 7vw, 84px) 0 var(--sec-pad);
+  /* Same side gutter as .wrap, so hero content lines up with the sections below. */
+  padding: clamp(36px, 7vw, 84px) 32px var(--sec-pad);
   text-align: center;
 }
 .eyebrow {
@@ -13,6 +14,7 @@
 }
 .title {
   max-width: 16ch;
+  margin-inline: auto;
   font-size: clamp(2.7rem, 6.4vw, 5.2rem);
   line-height: 1.03;
   letter-spacing: -.025em;
@@ -20,7 +22,7 @@
 }
 .intro {
   max-width: 52ch;
-  margin: 22px 0 32px;
+  margin: 22px auto 32px;
   color: var(--muted);
   font-size: 1.0625rem;
 }
@@ -61,8 +63,8 @@
 }
 .decoRing {
   position: absolute;
-  top: 30%;
-  right: 14%;
+  top: 7%;
+  right: 9%;
   width: clamp(40px, 5vw, 72px);
   aspect-ratio: 1;
   border: 1.5px solid var(--coral);
@@ -81,6 +83,12 @@
 }
 
 /* ---------- WIDE ILLUSTRATION BANNER ---------- */
+/* The banner's children are all absolute, so its Reveal wrapper must span the row or it collapses to 0px. */
+.mediaWrap {
+  justify-self: stretch;
+  display: flex;
+  justify-content: center;
+}
 .media {
   position: relative;
   width: min(920px, 100%);
@@ -202,4 +210,7 @@
   .actions { flex-direction: column; align-items: stretch; }
   .actions a { justify-content: center; }
   .media { min-height: 240px; }
+  .hero { padding-inline: 20px; }
+  /* Text spans the full width here, so these shapes would sit on top of it. */
+  .decoSun, .decoRing { display: none; }
 }
